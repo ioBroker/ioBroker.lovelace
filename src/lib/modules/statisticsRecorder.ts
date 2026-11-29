@@ -165,6 +165,8 @@ class StatisticsRecorder {
     private dataSingleton: EntityData;
     private getCostStatistic: (statisticId: string) => CostStatistic | undefined;
     private getCurrency: () => string;
+    /** common.type of the state behind an entity, cached for a short time (a dashboard reload asks again). */
+    private stateTypes = new Map<string, { type: string | undefined; ts: number }>();
 
     /**
      * Constructor
@@ -251,6 +253,31 @@ class StatisticsRecorder {
             out.push(...(await fetchPage(pageStart, Math.min(end, pageStart + pageSpan))));
         }
         return out;
+    }
+
+    /**
+     * Whether statistics (mean/min/max/...) can be built for a state. Only numeric states have them;
+     * InfluxDB, for example, rejects a mean over boolean or string values. Like Home Assistant, an
+     * entity without statistics is simply left out of the result.
+     *
+     * @param id - ioBroker state id
+     * @returns false when the object says the state is not a number
+     */
+    private async _hasStatistics(id: string): Promise<boolean> {
+        const STATE_TYPE_CACHE_MS = 60000;
+        let cached = this.stateTypes.get(id);
+        if (!cached || Date.now() - cached.ts > STATE_TYPE_CACHE_MS) {
+            let type: string | undefined;
+            try {
+                const obj = await this.adapter.getForeignObjectAsync(id);
+                type = obj?.common?.type;
+            } catch {
+                // Type unknown: do not hide the statistics.
+            }
+            cached = { type, ts: Date.now() };
+            this.stateTypes.set(id, cached);
+        }
+        return !cached.type || cached.type === 'number';
     }
 
     /**
@@ -475,6 +502,11 @@ class StatisticsRecorder {
                         this.log.warn(`Entity ${entityId} not found`);
                         continue;
                     }
+                    const stateId = entity.context.STATE.getId || entity.context.STATE.setId || '';
+                    if (stateId && !(await this._hasStatistics(stateId))) {
+                        this.log.debug(`No statistics for ${entityId}: ${stateId} is not a number`);
+                        continue;
+                    }
                     this.log.debug(`Getting metadata for ${entityId}`);
                     const unitClass = unitClassForDeviceClass(entity.attributes.device_class);
                     const isSum = isSumStatistic(entity.attributes.device_class);
@@ -586,6 +618,10 @@ class StatisticsRecorder {
                     }
                     const id = entity.context.STATE.getId || entity.context.STATE.setId || '';
                     if (!id) {
+                        continue;
+                    }
+                    if (!(await this._hasStatistics(id))) {
+                        this.log.debug(`No statistics for ${entityId}: ${id} is not a number`);
                         continue;
                     }
                     // The frontend asks for a unit (the energy dashboard wants kWh and kW) and
