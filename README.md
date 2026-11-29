@@ -83,7 +83,7 @@ After that checkout modified version in `./build` folder. Then.
 	### **WORK IN PROGRESS**
     ### for next frontend update, update of auto entities card will be necessary!
 -->
-### **WORK IN PROGRESS**
+### 7.5.0 (2026-11-29)
 * (ipod86) Widgets of ioBroker adapters (web components, as in vis-2) can be used as cards: the new card `iob-web-component-card` offers every web component of the installed adapters in the card picker, with an editor for its settings. Needs the new instance setting "Web component cards" (off by default). (#789)
 * (ipod86) Cards can use ioBroker over the connection Lovelace has anyway (`iobroker/*` messages, with the rights of the logged-in user); React is served at `/lib/esm/react-19.js` and `react-18.js` for the components that need it.
 * (Garfonso/Claude) New manual entity type `zone`: a circle on the map, with a fixed position or following a GPS state.
@@ -120,9 +120,6 @@ After that checkout modified version in `./build` folder. Then.
 ### 7.2.5 (2026-10-16)
 * (Garfonso/Claude) Editing the themes no longer loses the selected theme, and broken theme YAML cannot be saved any more.
 * (Garfonso/Claude) Custom cards are cached again, so a dashboard in the ioBroker app loads them without asking the server every time. (#755)
-
-### 7.2.4 (2026-10-09)
-* (Garfonso/Claude) Custom cards that consist of several files (like refreshable-picture-card) work again. (#755)
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
