@@ -391,6 +391,105 @@ describe('modules/statisticsRecorder request without types', function () {
     });
 });
 
+describe('modules/statisticsRecorder non-numeric states (#791)', function () {
+    const STEP = 3600000; // hour
+    const T0 = Date.parse('2026-06-15T00:00:00.000Z');
+
+    function makeTypedStateModule(): { mod: any; responses: any[]; historyIds: string[]; objectReads: string[] } {
+        const responses: any[] = [];
+        const historyIds: string[] = [];
+        const objectReads: string[] = [];
+        const types: Record<string, string> = {
+            'src.0.pump': 'boolean',
+            'src.0.mode': 'string',
+            'src.0.temp': 'number',
+        };
+        const entities = [
+            { entity_id: 'binary_sensor.pump', attributes: {}, context: { STATE: { getId: 'src.0.pump' } } },
+            { entity_id: 'sensor.mode', attributes: {}, context: { STATE: { getId: 'src.0.mode' } } },
+            {
+                entity_id: 'sensor.temp',
+                attributes: { unit_of_measurement: '°C', device_class: 'temperature' },
+                context: { STATE: { getId: 'src.0.temp' } },
+            },
+        ];
+        const entityId2Entity: Record<string, any> = {};
+        for (const e of entities) {
+            entityId2Entity[e.entity_id] = e;
+        }
+        const mod = new StatisticsRecorder({
+            server: { _sendResponse: (_ws: unknown, _id: unknown, result: unknown) => responses.push(result) },
+            adapter: {
+                config: { history: 'history.0' },
+                getForeignObjectAsync: (id: string) => {
+                    objectReads.push(id);
+                    return Promise.resolve({ _id: id, common: { type: types[id] } });
+                },
+                sendToAsync: (_instance: string, _command: string, message: { id: string }) => {
+                    historyIds.push(message.id);
+                    return Promise.resolve({ result: [{ ts: T0, val: 5 }] });
+                },
+            },
+            log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+            personModule: { getUserIDFromName: () => 'system.user.admin' },
+            dataSingleton: { entities, entityId2Entity },
+        });
+        return { mod, responses, historyIds, objectReads };
+    }
+
+    function request(): Record<string, unknown> {
+        return {
+            type: 'recorder/statistics_during_period',
+            id: 1,
+            start_time: new Date(T0).toISOString(),
+            end_time: new Date(T0 + STEP).toISOString(),
+            period: 'hour',
+            statistic_ids: ['binary_sensor.pump', 'sensor.mode', 'sensor.temp'],
+            types: ['mean', 'min', 'max'],
+        };
+    }
+
+    it('requests no history for boolean and string states and leaves them out of the result', async function () {
+        const { mod, responses, historyIds } = makeTypedStateModule();
+        await mod.processMessage({ __auth: { username: 'admin' } }, request());
+
+        expect(historyIds).to.not.include('src.0.pump');
+        expect(historyIds).to.not.include('src.0.mode');
+        expect(responses[0]).to.not.have.property('binary_sensor.pump');
+        expect(responses[0]).to.not.have.property('sensor.mode');
+    });
+
+    it('still returns statistics for a number state', async function () {
+        const { mod, responses, historyIds } = makeTypedStateModule();
+        await mod.processMessage({ __auth: { username: 'admin' } }, request());
+
+        expect(historyIds.filter(id => id === 'src.0.temp')).to.have.lengthOf(3);
+        expect(responses[0]['sensor.temp'][0]).to.include({ start: T0, mean: 5, min: 5, max: 5 });
+    });
+
+    it('reads the object only once for repeated requests', async function () {
+        const { mod, objectReads } = makeTypedStateModule();
+        await mod.processMessage({ __auth: { username: 'admin' } }, request());
+        await mod.processMessage({ __auth: { username: 'admin' } }, request());
+
+        expect(objectReads.filter(id => id === 'src.0.pump')).to.have.lengthOf(1);
+    });
+
+    it('leaves non-numeric states out of the metadata', async function () {
+        const { mod, responses } = makeTypedStateModule();
+        await mod.processMessage(
+            {},
+            {
+                type: 'recorder/get_statistics_metadata',
+                statistic_ids: ['binary_sensor.pump', 'sensor.mode', 'sensor.temp'],
+                id: 2,
+            },
+        );
+
+        expect(responses[0].map((m: any) => m.statistic_id)).to.deep.equal(['sensor.temp']);
+    });
+});
+
 describe('modules/statisticsRecorder energy costs', function () {
     const STEP = 3600000; // hour
     const T0 = Date.parse('2026-06-15T00:00:00.000Z');
