@@ -866,6 +866,15 @@
                             } catch {
                                 /* adapter does not answer: free input below */
                             }
+                            const saved = data[name];
+                            if (
+                                saved !== undefined &&
+                                saved !== null &&
+                                saved !== '' &&
+                                !options.some(o => o.value === String(saved))
+                            ) {
+                                options.push({ value: String(saved), label: String(saved) });
+                            }
                             selector = {
                                 select: {
                                     mode: 'dropdown',
