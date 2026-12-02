@@ -4,7 +4,8 @@
  * type: custom:iob-web-component-card
  * adapter: home-guard              # adapter that brings the component
  * component: home-guard-panel      # file name in admin/webcomponents/ without .json
- * height: auto                     # optional: auto (default) = as high as the content, or px
+ * height: auto                     # optional: auto (default) = as high as the content, or px; a component whose
+ *                                  # manifest has size.autoHeight gets autoHeight = true and its natural height
  * card: true                       # optional: false = without the card frame
  * settings:                        # the settings of the component, as in vis-2/AURA
  *   instance: home-guard.0
@@ -13,7 +14,7 @@
  * Lovelace has anyway: the `iobroker/*` messages of the lovelace adapter, with the rights of the logged-in user.
  */
 (() => {
-    const VERSION = '1.1.0';
+    const VERSION = '1.2.0';
     const modules = new Map(); // adapter/component -> Promise<manifest>
 
     const lang = () => (document.documentElement.lang || navigator.language || 'en').slice(0, 2);
@@ -351,7 +352,11 @@
             if (this._config && !this._el) {
                 this._render();
             } else if (this._el) {
-                this._autoSize(this._size);
+                if (this._natural) {
+                    this._naturalSize();
+                } else {
+                    this._autoSize(this._size);
+                }
             }
         }
         getCardSize() {
@@ -472,6 +477,44 @@
             [50, 300, 1000, 2500].forEach(ms => setTimeout(later, ms));
         }
 
+        /**
+         * Natural height (manifest `size.autoHeight`, contract of @iobroker/web-components): the component got
+         * `autoHeight = true` and takes the height of its content, so the card only measures the element and follows
+         * it. An `iob-resize` event with `detail.height` from the component wins over the measurement.
+         */
+        _naturalSize() {
+            this._sizeObs?.disconnect();
+            this._mutObs?.disconnect();
+            const el = this._el;
+            if (!el) {
+                return;
+            }
+            const apply = h => {
+                h = Math.ceil(h);
+                if (h > 0 && Math.abs(h - (this._height || 0)) > 1) {
+                    this._height = h;
+                    this.dispatchEvent(new Event('iron-resize', { bubbles: true, composed: true }));
+                }
+            };
+            this._sizeObs = new ResizeObserver(() => {
+                if (!this._reported) {
+                    apply(el.getBoundingClientRect().height);
+                }
+            });
+            this._sizeObs.observe(el);
+            if (!this._onReport) {
+                this._onReport = e => {
+                    const h = Number(e.detail?.height);
+                    if (h > 0) {
+                        this._reported = true;
+                        el.style.height = `${Math.ceil(h)}px`;
+                        apply(h);
+                    }
+                };
+                el.addEventListener('iob-resize', this._onReport);
+            }
+        }
+
         disconnectedCallback() {
             this._sizeObs?.disconnect();
             this._mutObs?.disconnect();
@@ -510,7 +553,16 @@
                 const el = document.createElement(manifest.tag);
                 const fixed = Number(cfg.height);
                 this._height = fixed || manifest.size?.height || 300;
-                el.style.cssText = `display:block;width:100%;height:${this._height}px`;
+                // the component can show itself in its natural height: let it, instead of guessing from outside
+                this._natural = !fixed && manifest.size?.autoHeight === true;
+                this._reported = false;
+                this._onReport = null;
+                el.style.cssText = this._natural
+                    ? 'display:block;width:100%'
+                    : `display:block;width:100%;height:${this._height}px`;
+                if (this._natural) {
+                    el.autoHeight = true;
+                }
                 el.theme = themeOf(this, this._dark);
                 el.editMode = false;
                 el.settings = { ...defaults(manifest), ...(cfg.settings || {}) };
@@ -518,7 +570,11 @@
                 frame.innerHTML = '';
                 frame.appendChild(el);
                 this._el = el;
-                this._autoSize(fixed ? null : manifest.size || { width: 360, height: 300 });
+                if (this._natural) {
+                    this._naturalSize();
+                } else {
+                    this._autoSize(fixed ? null : manifest.size || { width: 360, height: 300 });
+                }
             } catch (e) {
                 if (run === this._run) {
                     msg(`⚠️ ${esc(cfg.adapter)}/${esc(cfg.component)}: ${esc(e.message)}`);

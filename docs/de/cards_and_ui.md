@@ -37,7 +37,7 @@ Adapter können Widgets als *Web-Komponenten* mitbringen (dieselben, die vis-2 u
 ![Bedienfeld von home-guard und Wetter-Widget von openmeteo-notify als Lovelace-Karten](../de/media/web-components.png)
 
 * In der Kartenauswahl hat jede Web-Komponente der installierten Adapter einen eigenen Eintrag (`ioBroker: <Name>`). Auswählen und im Karteneditor einstellen: Die Einstellungen sind die der Komponente, mit denselben Listen und Feldern wie in vis-2.
-* Die Höhe richtet sich nach dem Inhalt; `height: 500` legt sie fest.
+* Die Höhe richtet sich nach dem Inhalt; `height: 500` legt sie fest. Eine Komponente, deren Manifest `size.autoHeight` angibt, bekommt `autoHeight = true` und zeigt sich in ihrer natürlichen Höhe – die Karte wächst beim Aufklappen eines Bereichs mit und schrumpft beim Zuklappen wieder.
 * Die Karte nutzt die Verbindung, die Lovelace ohnehin hat, mit den Rechten des angemeldeten Benutzers - keine zweite Verbindung zum web-Adapter.
 
 ```yaml
