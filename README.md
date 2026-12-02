@@ -84,6 +84,8 @@ After that checkout modified version in `./build` folder. Then.
     ### for next frontend update, update of auto entities card will be necessary!
 -->
 ### **WORK IN PROGRESS**
+* (ipod86) Web component cards: a component whose manifest has `size.autoHeight` (contract of `@iobroker/web-components`, ioBroker/web-components#8) gets `autoHeight = true`, and the card follows its natural height: it grows when a section is opened and shrinks back
+* (ipod86) Web component cards: the editor keeps a saved choice of a `selectSendTo` setting that the adapter does not list (e.g. from another instance) instead of showing an empty field
 * (GermanBluefox) Statistics are no longer requested for boolean and string states (InfluxDB errors 'unsupported mean iterator type', #791)
 * (disaster123/Claude) Statistics requests without `types` return data again, as in Home Assistant: a measurement gets mean, min and max, a meter gets change, state and sum. Custom cards that send no `types`, such as apexcharts-card with `statistics`, stayed on "Loading…" before and the log claimed there was no history.
 * (Garfonso/Claude) Conditions of the type `sun` and `zone` are evaluated too, so a card can be visible after sunset or while somebody is in a zone.
