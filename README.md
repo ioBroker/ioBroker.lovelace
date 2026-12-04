@@ -84,6 +84,7 @@ After that checkout modified version in `./build` folder. Then.
     ### for next frontend update, update of auto entities card will be necessary!
 -->
 ### **WORK IN PROGRESS**
+* (disaster123/Claude) Bubble Card's check for the "Bubble Card Tools" integration (`bubble_card_tools/list_modules`) is answered as "not installed" without an "Unknown request" line in the log every few seconds.
 * (disaster123/Claude) Bubble Card no longer logs a YAML parsing error in the browser console: its optional modules file `/local/bubble/bubble-modules.yaml` is answered with an empty file instead of the index page, other files below `/local/` with 404. A reload of a dashboard page (e.g. `/lovelace/home`) no longer logs "Unknown request".
 * (GermanBluefox) Statistics are no longer requested for boolean and string states (InfluxDB errors 'unsupported mean iterator type', #791)
 * (disaster123/Claude) Statistics requests without `types` return data again, as in Home Assistant: a measurement gets mean, min and max, a meter gets change, state and sum. Custom cards that send no `types`, such as apexcharts-card with `statistics`, stayed on "Loading…" before and the log claimed there was no history.

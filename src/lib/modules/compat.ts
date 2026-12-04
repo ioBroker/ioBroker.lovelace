@@ -100,6 +100,19 @@ class CompatModule {
             case 'manifest/list':
                 this.sendResponse(ws, message.id, []);
                 return true;
+            case 'bubble_card_tools/list_modules':
+                // Bubble Card asks whether the "Bubble Card Tools" integration is installed, and asks
+                // again every few seconds while it is not. It is a Home Assistant integration we do not
+                // have: answer like Home Assistant without it, but without an "Unknown request" log line.
+                ws.send(
+                    JSON.stringify({
+                        id: message.id,
+                        type: 'result',
+                        success: false,
+                        error: { code: 'unknown_command', message: 'Unknown command.' },
+                    }),
+                );
+                return true;
             default:
                 return false;
         }
