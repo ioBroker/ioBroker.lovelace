@@ -2418,7 +2418,23 @@ ${hideScript.join("\n")}
       res.json(await this._modules.calendar.getRestEvents(req.params.entity_id, start, end, user));
     });
     this._app.use((req, res) => {
-      this.log.info(`Unknown request for ${req.url}`);
+      var _a;
+      const urlPath = String(req.path || req.url).split("?")[0];
+      if (urlPath === "/local/bubble/bubble-modules.yaml") {
+        this.log.debug(`No Bubble Card modules file, answering ${req.url} with an empty one`);
+        res.type("text/yaml").send("");
+        return;
+      }
+      if (urlPath.startsWith("/local/")) {
+        this.log.debug(`Not found: ${req.url}`);
+        res.status(404).send("Not found");
+        return;
+      }
+      if (String(((_a = req.headers) == null ? void 0 : _a.accept) || "").includes("text/html")) {
+        this.log.debug(`Serving the index page for ${req.url}`);
+      } else {
+        this.log.info(`Unknown request for ${req.url}`);
+      }
       res.send(this._renderIndex());
     });
     this._wss = new WebSocket.Server({ server: this._server });

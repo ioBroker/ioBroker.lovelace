@@ -97,6 +97,41 @@ exports.runTests = function (suite) {
             expect(JSON.parse(sprite.body)).to.be.an('object');
         });
 
+        it('answers the Bubble Card modules file with an empty one', async () => {
+            // Bubble Card loads it on every start. The index page in its place made it log
+            // "Bubble Card - YAML parsing error", because it read our HTML as YAML.
+            const modules = await rawGet('/local/bubble/bubble-modules.yaml?v=1796380725899');
+            expect(modules.status).to.equal(200);
+            expect(modules.body).to.equal('');
+        });
+
+        it('answers other files below /local/ with 404, not with the index page', async () => {
+            const missing = await rawGet('/local/some/file.yaml');
+            expect(missing.status).to.equal(404);
+            expect(missing.body).to.not.include('<html');
+        });
+
+        it('serves the index page for a reload of a frontend page', async () => {
+            const page = await new Promise((resolve, reject) => {
+                http.get(
+                    {
+                        host: '127.0.0.1',
+                        port: tools.lovelacePort,
+                        path: '/lovelace/home',
+                        headers: { accept: 'text/html' },
+                    },
+                    res => {
+                        let body = '';
+                        res.setEncoding('utf8');
+                        res.on('data', chunk => (body += chunk));
+                        res.on('end', () => resolve({ status: res.statusCode, body }));
+                    },
+                ).on('error', reject);
+            });
+            expect(page.status).to.equal(200);
+            expect(page.body).to.include('<html');
+        });
+
         it('does not leave the cards folder of the file storage', async () => {
             const { status, body } = await rawGet('/cards/../uploaded_images/secret.json');
             expect(body).to.not.include('"secret"');

@@ -2984,8 +2984,28 @@ class WebServer {
         });
 
         this._app.use((req: any, res: any) => {
-            this.log.info(`Unknown request for ${req.url}`);
-            //res.send('unknown');
+            const urlPath = String(req.path || req.url).split('?')[0];
+            if (urlPath === '/local/bubble/bubble-modules.yaml') {
+                // Bubble Card loads its legacy modules file on every start. An empty file means "no
+                // modules"; a 404 makes it warn in the console, and the index page made it log a YAML
+                // parsing error, because it tried to read our HTML as YAML.
+                this.log.debug(`No Bubble Card modules file, answering ${req.url} with an empty one`);
+                res.type('text/yaml').send('');
+                return;
+            }
+            if (urlPath.startsWith('/local/')) {
+                // Home Assistant serves its www folder here. We have none (custom cards live in /cards/,
+                // /local/custom_ui/ is mapped above), so a file asked for here does not exist.
+                this.log.debug(`Not found: ${req.url}`);
+                res.status(404).send('Not found');
+                return;
+            }
+            if (String(req.headers?.accept || '').includes('text/html')) {
+                // A reload or bookmark of a frontend page (e.g. /lovelace/home): the frontend routes it.
+                this.log.debug(`Serving the index page for ${req.url}`);
+            } else {
+                this.log.info(`Unknown request for ${req.url}`);
+            }
             res.send(this._renderIndex());
         });
 
