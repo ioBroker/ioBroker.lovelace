@@ -169,12 +169,14 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                         adapter.sendTo(
                             obj.from,
                             obj.command,
-                            getStateUsages(
-                                obj.message,
-                                adapter.apiServer?.getHassStates(),
-                                adapter.namespace,
-                                adapter.apiServer?.lang,
-                            ),
+                            getStateUsages(obj.message, {
+                                namespace: adapter.namespace,
+                                entities: adapter.apiServer?.getHassStates(),
+                                dashboards: adapter.apiServer?.getDashboardConfigs(),
+                                resolveCardEntities: (card: Record<string, unknown>) =>
+                                    adapter.apiServer?.resolveCardEntities(card) || [],
+                                lang: adapter.apiServer?.lang,
+                            }),
                             obj.callback,
                         );
                 } else if (obj.command === 'regenerateEntityIds') {

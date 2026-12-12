@@ -69,6 +69,11 @@ Die Stelle steht als `Entität "light.lamp"` plus `Status`, `Attribut "..."` ode
 konfigurierte Entität heißt `Manuelle Entität "..."` und verweist auf die Custom-Einstellungen ihres Objekts, eine
 automatisch erkannte auf die Instanz.
 
+Zusätzlich wird jede Karte gemeldet, die die Entität anzeigt, als `Dashboard "Home"` / `Ansicht "Wohnzimmer"` /
+`Karte "Lampe"` - man sieht also auch, welche Karte kaputt gehen würde. Karten in einem Stack oder einer Section
+gehören zur Karte, in der sie stecken, und die Entitäten einer `custom:auto-entities`-Karte werden über deren
+Filter aufgelöst.
+
 Es antworten nur laufende Instanzen, die Instanz muss also gestartet sein.
 
 ## Fehlersuche

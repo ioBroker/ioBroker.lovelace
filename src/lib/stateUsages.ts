@@ -6,6 +6,8 @@
  * Every entity the adapter serves to the frontend is built from ioBroker states: its main state, the states behind
  * its attributes and the states its service calls write. So one usage is reported per state and place, and its
  * `where` names the entity it belongs to - that is the answer to "what happens if I delete this object?".
+ * The dashboards are reported on top of that: every card that shows an entity is a place of the states of that
+ * entity, so the answer also tells which card would break.
  *
  * The usages are collected from the entities that are live right now, so an object that is only used by an entity
  * of a stopped instance is not reported (admin asks the running instances).
@@ -151,6 +153,58 @@ const WORDS = {
         uk: 'Сервіс "%s"',
         'zh-cn': '服务 "%s"',
     },
+    'Dashboard "%s"': {
+        en: 'Dashboard "%s"',
+        de: 'Dashboard "%s"',
+        ru: 'Панель "%s"',
+        pt: 'Painel "%s"',
+        nl: 'Dashboard "%s"',
+        fr: 'Tableau de bord "%s"',
+        it: 'Dashboard "%s"',
+        es: 'Panel "%s"',
+        pl: 'Pulpit "%s"',
+        uk: 'Панель "%s"',
+        'zh-cn': '仪表板 "%s"',
+    },
+    'View "%s"': {
+        en: 'View "%s"',
+        de: 'Ansicht "%s"',
+        ru: 'Вид "%s"',
+        pt: 'Vista "%s"',
+        nl: 'Weergave "%s"',
+        fr: 'Vue "%s"',
+        it: 'Vista "%s"',
+        es: 'Vista "%s"',
+        pl: 'Widok "%s"',
+        uk: 'Вигляд "%s"',
+        'zh-cn': '视图 "%s"',
+    },
+    'Card "%s"': {
+        en: 'Card "%s"',
+        de: 'Karte "%s"',
+        ru: 'Карточка "%s"',
+        pt: 'Cartão "%s"',
+        nl: 'Kaart "%s"',
+        fr: 'Carte "%s"',
+        it: 'Scheda "%s"',
+        es: 'Tarjeta "%s"',
+        pl: 'Karta "%s"',
+        uk: 'Картка "%s"',
+        'zh-cn': '卡片 "%s"',
+    },
+    'Badge "%s"': {
+        en: 'Badge "%s"',
+        de: 'Badge "%s"',
+        ru: 'Значок "%s"',
+        pt: 'Marcador "%s"',
+        nl: 'Badge "%s"',
+        fr: 'Badge "%s"',
+        it: 'Badge "%s"',
+        es: 'Insignia "%s"',
+        pl: 'Odznaka "%s"',
+        uk: 'Бейдж "%s"',
+        'zh-cn': '徽章 "%s"',
+    },
     'Further state': {
         en: 'Further state',
         de: 'Weiterer Status',
@@ -179,6 +233,14 @@ function translate(word: keyof typeof WORDS, lang: ioBroker.Languages | undefine
     return arg === undefined ? text : text.replace('%s', arg);
 }
 
+/** A stored lovelace config with the name of its dashboard */
+export interface UsageDashboard {
+    /** The name to show: the title of the dashboard, or its url_path */
+    name: string;
+    /** The stored config, `{views: [...]}` */
+    config: unknown;
+}
+
 /** What `collectStateUsages` needs */
 export interface CollectOptions {
     /** The entities the adapter serves right now */
@@ -187,6 +249,86 @@ export interface CollectOptions {
     namespace: string;
     /** The language of the texts in `where` */
     lang?: ioBroker.Languages;
+    /** The dashboards of the frontend, so a usage can name the card that shows the state */
+    dashboards?: UsageDashboard[];
+    /** The entity_ids a card lists by filter instead of by name (`custom:auto-entities`) */
+    resolveCardEntities?: (card: Record<string, unknown>) => string[];
+}
+
+/** Entity_ids are `<domain>.<name>`; what matches is kept only if it is one of our entities */
+const ENTITY_ID_REG_EX = /[a-zA-Z0-9А-Яа-я_]+\.[a-zA-Z0-9А-Яа-я_]+/g;
+/** Where the name of a card is, in the order a user would recognize it */
+const CARD_LABEL_KEYS = ['title', 'name', 'heading', 'entity', 'type'];
+
+/**
+ * The value as an array, so a config that is missing a list (or has something else there) is skipped
+ *
+ * @param value the value from the config
+ */
+function asArray(value: unknown): unknown[] {
+    return Array.isArray(value) ? value : [];
+}
+
+/**
+ * The name of a view, card or badge: the first of `keys` it has, else its position in the config
+ *
+ * @param node the view, card or badge
+ * @param index its position, used when it has no name at all
+ * @param keys the fields that can hold a name, most telling first
+ */
+function nodeLabel(node: unknown, index: number, keys: string[]): string {
+    const object = (node && typeof node === 'object' ? node : {}) as Record<string, unknown>;
+    for (const key of keys) {
+        const value = object[key];
+        if (typeof value === 'string' && value) {
+            return value;
+        }
+    }
+    return `#${index + 1}`;
+}
+
+/**
+ * Collects the entity_ids a card uses, however it names them: in `entity`, in a list of entities, in
+ * the target of a tap action or inside a template - every string is searched, and only the ids we
+ * serve are kept. Nested cards (stacks, picture elements, sections) are part of the card they are in.
+ *
+ * @param node the card or one of its values
+ * @param known the entity_ids the adapter serves
+ * @param found collects what was found
+ * @param resolve resolves the entity_ids of a card that lists them by filter (`custom:auto-entities`)
+ */
+function collectCardEntityIds(
+    node: unknown,
+    known: Set<string>,
+    found: Set<string>,
+    resolve?: (card: Record<string, unknown>) => string[],
+): void {
+    if (typeof node === 'string') {
+        for (const match of node.match(ENTITY_ID_REG_EX) || []) {
+            if (known.has(match)) {
+                found.add(match);
+            }
+        }
+        return;
+    }
+    if (Array.isArray(node)) {
+        for (const value of node) {
+            collectCardEntityIds(value, known, found, resolve);
+        }
+        return;
+    }
+    if (node && typeof node === 'object') {
+        if (resolve) {
+            for (const id of resolve(node as Record<string, unknown>)) {
+                if (known.has(id)) {
+                    found.add(id);
+                }
+            }
+        }
+        for (const value of Object.values(node)) {
+            collectCardEntityIds(value, known, found, resolve);
+        }
+    }
 }
 
 /**
@@ -197,10 +339,13 @@ export interface CollectOptions {
  *   for the ones a command reads before it changes them
  * - every other state the entity is subscribed to, as "Further state"
  *
+ * On top of that, every card of every dashboard that shows one of the entities reports the states of that
+ * entity again, with the card as the place: `['Dashboard "Home"', 'View "Living room"', 'Card "Lamp"']`.
+ *
  * The object of a manual entity holds its configuration (in `common.custom`), so its usages point there; the
  * usages of an automatically detected entity point to the instance, which detected it.
  *
- * @param options the entities and the language
+ * @param options the entities, the dashboards and the language
  */
 export function collectStateUsages(options: CollectOptions): StateUsage[] {
     const { namespace, lang } = options;
@@ -208,6 +353,8 @@ export function collectStateUsages(options: CollectOptions): StateUsage[] {
     const instanceLink = `#tab-instances/config/${instanceObjectId}`;
     const result: StateUsage[] = [];
     const byPlace = new Map<string, StateUsage>();
+    /** per entity_id every state it uses and what it does with it - that is what a card of it shows */
+    const statesOfEntity = new Map<string, Map<string, StateUsageAccess[]>>();
 
     const add = (
         id: string | null | undefined,
@@ -240,9 +387,16 @@ export function collectStateUsages(options: CollectOptions): StateUsage[] {
         const link = entity.isManual && entity.context.id ? `#tab-objects/settings/${entity.context.id}` : instanceLink;
         const entityWhere = [translate(entity.isManual ? 'Manual entity "%s"' : 'Entity "%s"', lang, entity.entity_id)];
         const used = new Set<string>();
+        const states = statesOfEntity.get(entity.entity_id) || new Map<string, StateUsageAccess[]>();
+        statesOfEntity.set(entity.entity_id, states);
         const addUsed = (id: string | null | undefined, access: StateUsageAccess[], where: string[]): void => {
             if (id) {
                 used.add(id);
+                const before = states.get(id);
+                states.set(
+                    id,
+                    ACCESS_ORDER.filter(item => before?.includes(item) || access.includes(item)),
+                );
             }
             add(id, access, where, objectId, link);
         };
@@ -272,6 +426,60 @@ export function collectStateUsages(options: CollectOptions): StateUsage[] {
             }
         }
     }
+
+    // the cards of the dashboards: a card shows an entity, so it uses every state of that entity
+    const knownEntityIds = new Set(statesOfEntity.keys());
+    for (const dashboard of options.dashboards || []) {
+        const views = asArray((dashboard?.config as { views?: unknown } | undefined)?.views);
+        const dashboardWhere = translate('Dashboard "%s"', lang, dashboard.name);
+        views.forEach((view, viewIndex) => {
+            const viewNode = (view && typeof view === 'object' ? view : {}) as Record<string, unknown>;
+            const viewWhere = translate('View "%s"', lang, nodeLabel(viewNode, viewIndex, ['title', 'path']));
+            const places: { node: unknown; where: string[] }[] = [];
+            // the cards of a classic view and those of the sections of a sections view, counted as one list
+            // so that two cards without a name do not end up as the same place
+            const cards = [...asArray(viewNode.cards)];
+            for (const section of asArray(viewNode.sections)) {
+                cards.push(...asArray((section as Record<string, unknown>)?.cards));
+            }
+            cards.forEach((card, index) =>
+                places.push({
+                    node: card,
+                    where: [
+                        dashboardWhere,
+                        viewWhere,
+                        translate('Card "%s"', lang, nodeLabel(card, index, CARD_LABEL_KEYS)),
+                    ],
+                }),
+            );
+            asArray(viewNode.badges).forEach((badge, index) =>
+                places.push({
+                    node: badge,
+                    where: [
+                        dashboardWhere,
+                        viewWhere,
+                        translate('Badge "%s"', lang, nodeLabel(badge, index, CARD_LABEL_KEYS)),
+                    ],
+                }),
+            );
+            // the view itself, e.g. the state a `visible` condition of the view looks at
+            const viewRest: Record<string, unknown> = { ...viewNode };
+            delete viewRest.cards;
+            delete viewRest.sections;
+            delete viewRest.badges;
+            places.push({ node: viewRest, where: [dashboardWhere, viewWhere] });
+
+            for (const place of places) {
+                const found = new Set<string>();
+                collectCardEntityIds(place.node, knownEntityIds, found, options.resolveCardEntities);
+                for (const entityId of found) {
+                    for (const [id, access] of statesOfEntity.get(entityId) || []) {
+                        add(id, access, place.where, instanceObjectId, instanceLink);
+                    }
+                }
+            }
+        });
+    }
     return result;
 }
 
@@ -290,27 +498,40 @@ export function filterStateUsages(usages: StateUsage[], ids?: string[]): StateUs
     return usages.filter(usage => !usage.pattern && wanted.has(usage.id));
 }
 
+/** What `getStateUsages` needs from the running adapter */
+export interface UsageSources {
+    /** The namespace of the instance, e.g. `lovelace.0` */
+    namespace: string;
+    /** The live entities; missing while they are not read yet */
+    entities?: UsageEntity[];
+    /** The dashboards of the frontend */
+    dashboards?: UsageDashboard[];
+    /** The entity_ids a card lists by filter (`custom:auto-entities`) */
+    resolveCardEntities?: (card: Record<string, unknown>) => string[];
+    /** The language of the adapter, used when the request names none */
+    lang?: string;
+}
+
 /**
- * The answer to `getStateUsages` for the entities the adapter serves right now
+ * The answer to `getStateUsages` for the entities and dashboards the adapter serves right now
  *
  * @param message the request of admin: `{ids?, lang?}`
- * @param entities the live entities
- * @param namespace the namespace of the instance, e.g. `lovelace.0`
- * @param defaultLang the language of the adapter, used when the request names none
+ * @param sources the entities, the dashboards and the language of the adapter
  */
-export function getStateUsages(
-    message: unknown,
-    entities: UsageEntity[] | undefined,
-    namespace: string,
-    defaultLang?: string,
-): StateUsagesAnswer {
+export function getStateUsages(message: unknown, sources: UsageSources): StateUsagesAnswer {
     const request = (message && typeof message === 'object' ? message : {}) as { ids?: unknown; lang?: unknown };
-    const lang = (typeof request.lang === 'string' && request.lang ? request.lang : defaultLang || 'en') as
+    const lang = (typeof request.lang === 'string' && request.lang ? request.lang : sources.lang || 'en') as
         | ioBroker.Languages
         | undefined;
     const ids = Array.isArray(request.ids)
         ? (request.ids as unknown[]).filter((id): id is string => typeof id === 'string' && !!id)
         : undefined;
-    const usages = collectStateUsages({ entities: entities || [], namespace, lang });
+    const usages = collectStateUsages({
+        entities: sources.entities || [],
+        namespace: sources.namespace,
+        lang,
+        dashboards: sources.dashboards,
+        resolveCardEntities: sources.resolveCardEntities,
+    });
     return { version: 1, usages: filterStateUsages(usages, ids) };
 }

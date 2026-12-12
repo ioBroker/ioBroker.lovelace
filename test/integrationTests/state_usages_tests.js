@@ -48,9 +48,24 @@ exports.runTests = function (suite) {
                 ids: [`${deviceId}.state`],
                 lang: 'de',
             });
-            // the main state is used twice: as the state of the entity and by the service that switches it
-            expect(answer.usages.map(u => u.id)).to.have.members([`${deviceId}.state`, `${deviceId}.state`]);
+            // the main state is used by the entity (as its state and by the service that switches it) and
+            // by the card the test harness put on the dashboard
+            expect(answer.usages.every(u => u.id === `${deviceId}.state`)).to.be.true;
             expect(answer.usages.map(u => u.where[1])).to.include('Status');
+            expect(answer.usages.map(u => u.where[1])).to.include('Ansicht "Home"');
+        });
+
+        it('names the dashboard card that shows the entity', async () => {
+            const entity = entities.find(e => e.context.deviceId === deviceId);
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'getStateUsages', {
+                ids: [`${deviceId}.brightness`],
+                lang: 'en',
+            });
+            // startAndGetEntities puts an entity card for every entity on the main dashboard
+            const onCard = answer.usages.find(u => u.where[0] === 'Dashboard "lovelace"');
+            expect(onCard, 'usage on the dashboard').to.be.ok;
+            expect(onCard.where).to.deep.equal(['Dashboard "lovelace"', 'View "Home"', `Card "${entity.entity_id}"`]);
+            expect(onCard.objectId).to.equal('system.adapter.lovelace.0');
         });
 
         it('answers every usage when the request names no ids', async () => {

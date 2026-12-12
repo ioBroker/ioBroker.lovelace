@@ -87,9 +87,7 @@ After that checkout modified version in `./build` folder. Then.
 * (GermanBluefox) Statistics are no longer requested for boolean and string states (InfluxDB errors 'unsupported mean iterator type', #791)
 * (disaster123/Claude) Statistics requests without `types` return data again, as in Home Assistant: a measurement gets mean, min and max, a meter gets change, state and sum. Custom cards that send no `types`, such as apexcharts-card with `statistics`, stayed on "Loading…" before and the log claimed there was no history.
 * (Garfonso/Claude) Conditions of the type `sun` and `zone` are evaluated too, so a card can be visible after sunset or while somebody is in a zone.
-
-### **WORK IN PROGRESS**
-* (Garfonso/Claude) admin can show where a datapoint is used: the adapter answers `getStateUsages` with the entity, attribute or service call behind every state it uses.
+* (Garfonso/Claude) admin can show where a datapoint is used: the adapter answers `getStateUsages` with the entity, attribute or service call behind every state it uses, and with the dashboard card that shows it.
 
 ### 7.5.0 (2026-11-29)
 * (ipod86) Widgets of ioBroker adapters (web components, as in vis-2) can be used as cards: the new card `iob-web-component-card` offers every web component of the installed adapters in the card picker, with an editor for its settings. Needs the new instance setting "Web component cards" (off by default). (#789)

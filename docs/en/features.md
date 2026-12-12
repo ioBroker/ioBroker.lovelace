@@ -68,6 +68,10 @@ The place is named as `Entity "light.lamp"` plus `State`, `Attribute "..."` or `
 configured yourself says `Manual entity "..."` and points at the custom settings of its object, an automatically
 detected one points at the instance.
 
+On top of that, every card that shows the entity is reported, as `Dashboard "Home"` / `View "Living room"` /
+`Card "Lamp"` - so you also see which card would break. Cards inside a stack or a section belong to the card they
+are in, and the entities of a `custom:auto-entities` card are resolved by its filter.
+
 Only running instances answer, so start the instance before you rely on the list.
 
 ## Trouble shooting

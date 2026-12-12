@@ -124,6 +124,40 @@ class DashboardModule {
     }
 
     /**
+     * The stored config of every additional dashboard, with the name to show for it. Used to report where a
+     * state is used (`getStateUsages`); the main dashboard is not here, its config lives in the server.
+     */
+    listConfigs(): { name: string; config: unknown }[] {
+        const result: { name: string; config: unknown }[] = [];
+        const named = new Set<string>();
+        for (const dashboard of this._dashboards) {
+            const urlPath = dashboard.url_path;
+            if (!urlPath) {
+                continue;
+            }
+            named.add(urlPath);
+            if (this._dashboardConfigs[urlPath]) {
+                result.push({ name: dashboard.title || urlPath, config: this._dashboardConfigs[urlPath] });
+            }
+        }
+        // a config whose dashboard was deleted is still stored - report it under its url_path
+        for (const urlPath of Object.keys(this._dashboardConfigs)) {
+            if (!named.has(urlPath)) {
+                result.push({ name: urlPath, config: this._dashboardConfigs[urlPath] });
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The name of the main dashboard: what the user renamed the panel to, else its url_path.
+     */
+    mainDashboardName(): string {
+        const title = this._panelOverrides.lovelace?.title;
+        return typeof title === 'string' && title ? title : 'lovelace';
+    }
+
+    /**
      * Search a unique id for the dashboard.
      *
      * @param dashboard - the dashboard to find an id for
