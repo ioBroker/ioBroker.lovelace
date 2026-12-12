@@ -7,6 +7,7 @@ import type http2 from 'node:http2';
 
 import ApiServer from './lib/server';
 import { parseThemes } from './lib/themesYaml';
+import { getStateUsages } from './lib/stateUsages';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const words = require('../admin/words');
 
@@ -162,6 +163,20 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                 if (obj.command === 'browse') {
                     obj.callback &&
                         adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
+                } else if (obj.command === 'getStateUsages') {
+                    // admin asks every instance with common.supportedMessages.stateUsages where it uses states
+                    obj.callback &&
+                        adapter.sendTo(
+                            obj.from,
+                            obj.command,
+                            getStateUsages(
+                                obj.message,
+                                adapter.apiServer?.getHassStates(),
+                                adapter.namespace,
+                                adapter.apiServer?.lang,
+                            ),
+                            obj.callback,
+                        );
                 } else if (obj.command === 'regenerateEntityIds') {
                     const format = (obj.message as { format?: string } | undefined)?.format;
                     void adapter.apiServer

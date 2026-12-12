@@ -4,6 +4,7 @@
 * [Notifications](#notifications)
 * [Voice control](#voice-control)
 * [Video / live streams](#video--live-streams)
+* [Where a datapoint is used](#where-a-datapoint-is-used)
 * [Trouble shooting](#trouble-shooting)
 
 ## Notifications
@@ -54,6 +55,20 @@ card:
 ```
 
 (Thanks to @Vippis2000 in [#575](https://github.com/ioBroker/ioBroker.lovelace/issues/575).)
+
+## Where a datapoint is used
+The admin object browser can show where a datapoint is used (tab "Usage" of an object, markers in the tree, and the
+warning before an object is deleted). The adapter answers that question for every entity it serves right now:
+
+* the main state of an entity (read, and written when a card switches it)
+* the state behind an attribute, e.g. `brightness` of a light
+* the states a service call writes, e.g. `climate.set_temperature`
+
+The place is named as `Entity "light.lamp"` plus `State`, `Attribute "..."` or `Service "..."`. An entity you
+configured yourself says `Manual entity "..."` and points at the custom settings of its object, an automatically
+detected one points at the instance.
+
+Only running instances answer, so start the instance before you rely on the list.
 
 ## Trouble shooting
 If you messed up the YAML code and see a blank page but still have the top menu, enable edit mode (if not already enabled) from the menu and then open the menu again to access the "RAW Yaml Editor", where you see the complete YAML code and can clean it up.

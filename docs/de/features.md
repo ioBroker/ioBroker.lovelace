@@ -4,6 +4,7 @@
 * [Benachrichtigungen](#benachrichtigungen)
 * [Sprachsteuerung](#sprachsteuerung)
 * [Video / Live-Stream anzeigen](#video--live-stream-anzeigen)
+* [Wo ein Datenpunkt verwendet wird](#wo-ein-datenpunkt-verwendet-wird)
 * [Fehlersuche](#fehlersuche)
 
 ## Benachrichtigungen
@@ -54,6 +55,21 @@ card:
 ```
 
 (Danke an @Vippis2000 in [#575](https://github.com/ioBroker/ioBroker.lovelace/issues/575).)
+
+## Wo ein Datenpunkt verwendet wird
+Der Objektbrowser im Admin kann anzeigen, wo ein Datenpunkt verwendet wird (Tab "Verwendung" eines Objekts,
+Markierungen im Baum und die Warnung, bevor ein Objekt gelöscht wird). Der Adapter antwortet darauf für alle
+Entitäten, die er gerade bereitstellt:
+
+* den Hauptstatus einer Entität (lesend, und schreibend, wenn eine Karte ihn schaltet)
+* den Status hinter einem Attribut, z.B. `brightness` einer Lampe
+* die Status, die ein Service-Call schreibt, z.B. `climate.set_temperature`
+
+Die Stelle steht als `Entität "light.lamp"` plus `Status`, `Attribut "..."` oder `Dienst "..."`. Eine selbst
+konfigurierte Entität heißt `Manuelle Entität "..."` und verweist auf die Custom-Einstellungen ihres Objekts, eine
+automatisch erkannte auf die Instanz.
+
+Es antworten nur laufende Instanzen, die Instanz muss also gestartet sein.
 
 ## Fehlersuche
 Wenn der YAML-Code kaputt ist und eine leere Seite erscheint, aber das obere Menü noch da ist, kann man im Menü den Bearbeitungsmodus aktivieren (falls noch nicht aktiv) und dann über das Menü den „RAW Yaml Editor“ öffnen, in dem der vollständige YAML-Code steht und bereinigt werden kann.

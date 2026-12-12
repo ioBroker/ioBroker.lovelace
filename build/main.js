@@ -26,6 +26,7 @@ var utils = __toESM(require("@iobroker/adapter-core"));
 var import_webserver = require("@iobroker/webserver");
 var import_server = __toESM(require("./lib/server"));
 var import_themesYaml = require("./lib/themesYaml");
+var import_stateUsages = require("./lib/stateUsages");
 const words = require("../admin/words");
 function formatEntityIds(obj) {
   if (!obj) {
@@ -99,11 +100,23 @@ function startAdapter(options) {
         }
       },
       message: (obj) => {
-        var _a, _b, _c;
+        var _a, _b, _c, _d, _e;
         if (obj.command === "browse") {
           obj.callback && adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
+        } else if (obj.command === "getStateUsages") {
+          obj.callback && adapter.sendTo(
+            obj.from,
+            obj.command,
+            (0, import_stateUsages.getStateUsages)(
+              obj.message,
+              (_a = adapter.apiServer) == null ? void 0 : _a.getHassStates(),
+              adapter.namespace,
+              (_b = adapter.apiServer) == null ? void 0 : _b.lang
+            ),
+            obj.callback
+          );
         } else if (obj.command === "regenerateEntityIds") {
-          const format = (_a = obj.message) == null ? void 0 : _a.format;
+          const format = (_c = obj.message) == null ? void 0 : _c.format;
           void adapter.apiServer._regenerateAutoEntityIds(format).then(
             (renamed) => obj.callback && adapter.sendTo(obj.from, obj.command, { renamed }, obj.callback)
           ).catch(
@@ -126,7 +139,7 @@ function startAdapter(options) {
           }
         } else if (obj.command === "deleteCard") {
           if (obj.callback) {
-            const file = (_b = obj.message) == null ? void 0 : _b.file;
+            const file = (_d = obj.message) == null ? void 0 : _d.file;
             void (async () => {
               if (file) {
                 try {
@@ -143,7 +156,7 @@ function startAdapter(options) {
           }
         } else if (obj.command === "getThemes") {
           if (obj.callback) {
-            const sent = (_c = obj.message) == null ? void 0 : _c.themes;
+            const sent = (_e = obj.message) == null ? void 0 : _e.themes;
             const themesYaml = typeof sent === "string" && sent.trim() ? sent : adapter.config.themes || "";
             let names = [];
             try {

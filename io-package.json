@@ -152,6 +152,9 @@
     },
     "supportCustoms": true,
     "messagebox": true,
+    "supportedMessages": {
+      "stateUsages": true
+    },
     "connectionType": "local",
     "dataSource": "push",
     "declareUsedResources": true,
