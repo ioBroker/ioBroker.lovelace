@@ -18,6 +18,7 @@ import {
     unknownCommand,
     type AgentContext,
 } from './lib/agentApi';
+import { agentGetScreens, screenAsk, screenHide, screenShow, type ScreenContext } from './lib/screenApi';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const words = require('../admin/words');
 
@@ -206,6 +207,31 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                     answer(agentSetDashboardConfig(obj.message, agentContext()));
                 } else if (obj.command === 'getCardTypes') {
                     answer(agentGetCardTypes(agentContext()));
+                } else if (obj.command === 'getScreens') {
+                    // screen.getScreens of the shared catalog: every open browser is a screen.
+                    answer(agentGetScreens(adapter.apiServer.listScreens(), adapter.apiServer.listDashboardViews()));
+                } else if (obj.command === 'show' || obj.command === 'hide' || obj.command === 'ask') {
+                    // screen.show / screen.hide / screen.ask of the shared catalog, through browser_mod.
+                    const screenContext: ScreenContext = {
+                        screens: () => adapter.apiServer.listScreens(),
+                        views: () => adapter.apiServer.listDashboardViews(),
+                        hasEntity: (entityId: string) =>
+                            (adapter.apiServer.getHassStates() as { entity_id: string }[]).some(
+                                e => e.entity_id === entityId,
+                            ),
+                        send: (browserId: string, event: Record<string, unknown>) =>
+                            adapter.apiServer.sendScreenEvent(browserId, event),
+                        waitForAnswer: (askId: string, seconds: number, browserId: string) =>
+                            adapter.apiServer.waitForAnswer(askId, seconds, browserId),
+                        cancelAnswer: (askId: string) => adapter.apiServer.cancelAnswer(askId),
+                    };
+                    answer(
+                        obj.command === 'show'
+                            ? screenShow(obj.message, screenContext)
+                            : obj.command === 'hide'
+                              ? screenHide(obj.message, screenContext)
+                              : screenAsk(obj.message, screenContext),
+                    );
                 } else if (obj.command === 'browse') {
                     obj.callback &&
                         adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);

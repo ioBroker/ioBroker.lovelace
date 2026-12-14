@@ -1,5 +1,9 @@
 import { parseThemes } from '../themesYaml';
+import { ASK_DOMAIN, ASK_SERVICE } from '../screenApi';
 import { STORAGE_PREFIX } from './storage';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const entityData = require('../../../lib/dataSingleton') as { lang?: string };
 
 const instancesPath = 'instances.';
 
@@ -78,6 +82,12 @@ class BrowserModModule {
 
     /** Pending write of the settings; they change in bursts while a browser connects. */
     private saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /** The questions of a `screen.ask` that are waiting for a tap, by the id their buttons carry. */
+    private pendingAsks = new Map<
+        string,
+        { resolve: (index: number | null) => void; timer: ioBroker.Timeout | undefined; browserId: string }
+    >();
 
     private adapter: AdapterWithConfig;
     private objects: Record<string, unknown>;
@@ -557,6 +567,91 @@ class BrowserModModule {
     }
 
     /**
+     * Every browser that is registered with browser_mod, for the `screen` family of the shared catalog of
+     * sendTo commands. The name is the one of the ioBroker device object, which the user can rename in the
+     * object browser; without a name of its own the browser ID is used. `online` tells whether the browser is
+     * connected right now - only a connected one can be shown anything.
+     *
+     * @returns the browsers with their name and whether they are connected
+     */
+    listScreens(): { id: string; name: string; online: boolean }[] {
+        const ids = new Set([...Object.keys(this.browserModStorage.browsers), ...Object.keys(this.clients)]);
+        const screens: { id: string; name: string; online: boolean }[] = [];
+        for (const id of ids) {
+            const object = this.objects[`${this.adapter.namespace}.${instancesPath}${id}`] as
+                | ioBroker.Object
+                | undefined;
+            const name = object?.common?.name;
+            let text = typeof name === 'string' ? name : '';
+            if (!text && name && typeof name === 'object') {
+                const translated = name as Record<string, string>;
+                text = translated[entityData.lang as string] || translated.en || Object.values(translated)[0] || '';
+            }
+            screens.push({ id, name: text || id, online: !!this.clients[id] });
+        }
+        return screens.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    /**
+     * Wait for the answer of a `screen.ask`: the number of the answer that was tapped, or null when nobody
+     * tapped one in time. The popup of the question closes itself when it times out.
+     *
+     * @param askId - the id the buttons of the popup carry
+     * @param seconds - how long to wait
+     * @param browserId - the browser the question is shown on
+     * @returns the number of the answer, or null
+     */
+    waitForAnswer(askId: string, seconds: number, browserId: string): Promise<number | null> {
+        return new Promise<number | null>(resolve => {
+            const timer = this.adapter.setTimeout(() => {
+                this.pendingAsks.delete(askId);
+                resolve(null);
+            }, seconds * 1000);
+            this.pendingAsks.set(askId, { resolve, timer, browserId });
+        });
+    }
+
+    /**
+     * Stop waiting for an answer, for a question whose popup never arrived.
+     *
+     * @param askId - the id of the question
+     */
+    cancelAnswer(askId: string): void {
+        const pending = this.pendingAsks.get(askId);
+        if (pending) {
+            this.pendingAsks.delete(askId);
+            this.adapter.clearTimeout(pending.timer);
+            pending.resolve(null);
+        }
+    }
+
+    /**
+     * Send a browser_mod command (a notification, a navigation, a popup) to one connected browser, as a
+     * write to its `instances.<id>.*` state does. Used by the `screen` family of the shared catalog.
+     *
+     * @param browserId - the browser to send to
+     * @param event - the browser_mod event, e.g. `{command: 'popup', content: {...}}`
+     * @returns false when that browser is not connected
+     */
+    sendScreenEvent(browserId: string, event: Record<string, unknown>): boolean {
+        const client = this.clients[browserId];
+        if (!client) {
+            return false;
+        }
+        this._sendToClient(client, {
+            type: 'event',
+            event: {
+                event_type: 'browser_mod/command',
+                origin: 'LOCAL',
+                time_fired: new Date().toISOString(),
+                ...event,
+                browserID: client.instance,
+            },
+        });
+        return true;
+    }
+
+    /**
      * (Re-)send the browser_mod "ready" event (the full storage incl. this browser's settings) to a
      * live client. Sent again after a (re)register so the card re-applies settings like hideSidebar
      * once it is registered and the sidebar element exists - otherwise the very first connect can apply
@@ -693,6 +788,24 @@ class BrowserModModule {
      * @returns true if handled
      */
     processServiceCall(ws: WsWithBrowserId, data: Record<string, unknown>): boolean {
+        if (data.domain === ASK_DOMAIN && data.service === ASK_SERVICE) {
+            // A button of a `screen.ask` popup was tapped. The popup carries the id of the question and
+            // the number of the answer, so the waiting `ask` can be finished.
+            const serviceData = (data.service_data as Record<string, unknown>) || {};
+            const askId = typeof serviceData.ask === 'string' ? serviceData.ask : '';
+            const index = typeof serviceData.index === 'number' ? serviceData.index : -1;
+            const pending = this.pendingAsks.get(askId);
+            if (pending) {
+                this.pendingAsks.delete(askId);
+                this.adapter.clearTimeout(pending.timer);
+                // The popup of a question is not dismissable, so it has to be closed from here.
+                this.sendScreenEvent(pending.browserId, { command: 'close_popup' });
+                pending.resolve(index >= 0 ? index : null);
+            } else {
+                this.adapter.log.debug(`Answer for an unknown or expired question: ${askId}`);
+            }
+            return true;
+        }
         if (data.domain !== 'browser_mod') {
             return false;
         }
@@ -1394,6 +1507,10 @@ class BrowserModModule {
      * @returns resolves when written
      */
     async cleanup(): Promise<void> {
+        // A question nobody answered would keep its caller waiting past the end of the adapter.
+        for (const askId of [...this.pendingAsks.keys()]) {
+            this.cancelAnswer(askId);
+        }
         if (this.saveTimer) {
             clearTimeout(this.saveTimer);
             this.saveTimer = undefined;
@@ -1410,6 +1527,18 @@ class BrowserModModule {
         const target = {
             device: [{ integration: 'browser_mod' }],
             entity: [{ integration: 'browser_mod' }],
+        };
+        // The service a button of a `screen.ask` popup calls. It is not meant for the user, but the
+        // frontend only runs an action whose service it knows.
+        services[ASK_DOMAIN] = {
+            [ASK_SERVICE]: {
+                name: '',
+                description: 'Answer a question that was asked with screen.ask',
+                fields: {
+                    ask: { name: 'Question', description: 'Id of the question', selector: { text: null } },
+                    index: { name: 'Answer', description: 'Number of the answer', selector: { number: null } },
+                },
+            },
         };
         services.browser_mod = {
             sequence: {

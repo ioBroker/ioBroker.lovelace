@@ -100,6 +100,52 @@ exports.runTests = function (suite) {
             }
         });
 
+        it('marks the commands of the shared catalog with their standard name', async () => {
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'help', {});
+            const standards = {};
+            for (const command of answer.commands) {
+                if (command.standard) {
+                    standards[command.command] = command.standard;
+                }
+            }
+            expect(standards).to.deep.equal({
+                getScreens: 'screen.getScreens',
+                show: 'screen.show',
+                hide: 'screen.hide',
+                ask: 'screen.ask',
+            });
+        });
+
+        it('answers getScreens with the views a browser can be sent to', async () => {
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'getScreens', {});
+            expect(answer.screens).to.be.an('array');
+            // no browser is open in the tests, so the list is empty - the views still have to be there
+            for (const screen of answer.screens) {
+                expect(screen.kinds).to.include.members(['text', 'view']);
+                expect(screen.views).to.be.an('array');
+            }
+        });
+
+        it('answers NOT_CONNECTED for show, hide and ask while no browser is open', async () => {
+            const show = await tools.sendToAsync(harness, 'lovelace.0', 'show', {
+                kind: 'text',
+                text: 'Nobody is looking',
+            });
+            expect(show).to.have.property('reason', 'NOT_CONNECTED');
+            const hide = await tools.sendToAsync(harness, 'lovelace.0', 'hide', {});
+            expect(hide).to.have.property('reason', 'NOT_CONNECTED');
+            const ask = await tools.sendToAsync(harness, 'lovelace.0', 'ask', {
+                text: 'Anyone there?',
+                answers: ['Yes', 'No'],
+            });
+            expect(ask).to.have.property('reason', 'NOT_CONNECTED');
+        });
+
+        it('refuses a show it cannot do before it looks for a browser', async () => {
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'show', { kind: 'qr', text: 'wlan' });
+            expect(answer).to.have.property('reason', 'NOT_SUPPORTED');
+        });
+
         it('refuses a configuration that is not a dashboard configuration', async () => {
             const answer = await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', {
                 config: { notViews: [] },

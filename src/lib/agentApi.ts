@@ -12,6 +12,8 @@
  * the living room lights" needs exactly that - the entity_ids, because a card is written with them.
  */
 
+import { DEFAULT_ASK_SECONDS, DEFAULT_SHOW_SECONDS, MAX_ASK_ANSWERS } from './screenApi';
+
 /** One command, as the `commands` list of a `help` answer describes it. */
 export interface AgentCommand {
     /** The name to send. */
@@ -102,6 +104,10 @@ export const AGENT_COMMANDS: AgentCommand[] = [
     { command: 'setDashboardConfig', write: true },
     { command: 'getCardTypes', write: false },
     { command: 'getStateUsages', write: false },
+    { command: 'getScreens', write: false, standard: 'screen.getScreens' },
+    { command: 'show', write: true, standard: 'screen.show' },
+    { command: 'hide', write: true, standard: 'screen.hide' },
+    { command: 'ask', write: true, standard: 'screen.ask' },
     { command: 'send', write: true },
 ];
 
@@ -145,6 +151,26 @@ Commands (sendTo lovelace.0):
 - getStateUsages {ids?}: where the given ioBroker states are used, for the object browser of the admin.
 - send {message, title?} (reaches the user): a notification in the drawer of the frontend.
 
+Every open browser is a screen (family ${'`screen`'} of the catalog): something can be shown on it for a while and
+a question can be asked on it. A browser is a screen only while it is open.
+- getScreens {} (screen.getScreens): the browsers: {screens: [{id, name, room?, online, kinds, views}]}. name is
+  the name of its ioBroker object, which the user can change; kinds are the kinds of ${'`show`'} it can do, views
+  the names ${'`show {kind: "view"}`'} takes.
+- show {screen?, room?, kind, ..., seconds?, title?} (changes what the user sees, screen.show): shows something
+  over what the browser shows: {ok: true, kind, screens: [names]}. kind and what it needs: text {text} (a
+  notification at the bottom), view {view} (the browser goes to that view and stays there), image {image} (a data
+  URL, an http(s) URL or {data, contentType}), url {url} (a web page in a frame), camera {camera} (the live
+  picture of a camera entity of this instance). seconds: how long, ${DEFAULT_SHOW_SECONDS} by default, 0 = until
+  hide. Without screen and room every open browser. Errors: NOT_CONNECTED (no browser open), NOT_FOUND,
+  AMBIGUOUS (with candidates), NOT_SUPPORTED (this kind, e.g. a camera of another adapter - send its picture as
+  image instead), BAD_REQUEST.
+- hide {screen?} (screen.hide): closes what show put over the browser. A notification goes away by itself and a
+  view the browser went to stays, there is nothing to hide there.
+- ask {text, answers, screen?, title?, timeoutSec?} (asks the user, screen.ask): a question with a button per
+  answer, and waits for the tap: {answer, index} or {timeout: true}. answers: ${MAX_ASK_ANSWERS} at most, the
+  first one is the button the user is expected to take. timeoutSec: ${DEFAULT_ASK_SECONDS} by default. The
+  question is asked on one browser - with several open ones name it in screen, otherwise the answer is
+  AMBIGUOUS with their names.
 
 Writing a card:
 - The cards are the ones of the Home Assistant Lovelace UI (type: entities, tile, thermostat, light, gauge,
@@ -155,7 +181,7 @@ Writing a card:
 
 How to talk to the user:
 - Name entities by their friendly name and say which room they are in, not by their entity_id.
-- The UI of the user is theirs: setDashboardConfig and send change what they see. Only on their explicit
+- The UI of the user is theirs: setDashboardConfig, show, hide, ask and send change what they see. Only on their explicit
   request, and for setDashboardConfig show what the dashboard will look like (views and cards) first. The
   configuration that was stored before is gone - read it with getDashboardConfig and keep it, so a change can be
   taken back.

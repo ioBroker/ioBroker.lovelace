@@ -104,6 +104,21 @@ Die Kommandos:
 seinem `help`-Text, aber das Dashboard ist deins: lass dir die alte Konfiguration geben, bevor ein Agent es
 ändert.
 
+### Jeder offene Browser ist ein Bildschirm
+Ein Agent kann außerdem etwas auf einem offenen Browser anzeigen und dort eine Frage stellen, über browser_mod -
+dasselbe, was die Status `instances.<browser>.toast` / `.popup` / `.path` machen, aber als Kommando mit Antwort:
+
+| Kommando | Wirkung |
+| --- | --- |
+| `getScreens {}` | die offenen Browser mit ihrem Namen (dem ihres ioBroker-Objekts), ihrem Raum, dem was sie anzeigen können und den Ansichten, zu denen sie geschickt werden können |
+| `show {screen?, room?, kind, ..., seconds?, title?}` | `text` eine Benachrichtigung, `view` wechselt zu einer Ansicht, `image` / `url` / `camera` ein Popup mit Bild, Webseite oder dem Livebild einer Kamera-Entität dieser Instanz. Ohne `screen` und `room` alle offenen Browser |
+| `hide {screen?}` | schließt das Popup wieder |
+| `ask {text, answers, screen?, timeoutSec?}` | eine Frage mit einem Button pro Antwort, und wartet auf den Tap: `{answer, index}` oder `{timeout: true}` |
+
+Das sind die Kommandos `screen.getScreens`, `screen.show`, `screen.hide` und `screen.ask` aus dem gemeinsamen
+Katalog der sendTo-Kommandos. ioBroker.assistant kann damit "zeig die Haustürkamera auf dem Küchen-Tablet" mit
+diesem Adapter, ohne ihn zu kennen. Ein Browser ist nur ein Bildschirm, solange er offen ist.
+
 ## Fehlersuche
 Wenn der YAML-Code kaputt ist und eine leere Seite erscheint, aber das obere Menü noch da ist, kann man im Menü den Bearbeitungsmodus aktivieren (falls noch nicht aktiv) und dann über das Menü den „RAW Yaml Editor“ öffnen, in dem der vollständige YAML-Code steht und bereinigt werden kann.
 

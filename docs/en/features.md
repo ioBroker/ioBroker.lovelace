@@ -100,6 +100,21 @@ The commands:
 `getDashboardConfig` first and keep it - that is the only way back. The adapter tells the agent as much in its
 `help` text, but the dashboard is yours: ask for the old configuration before you let an agent change it.
 
+### Every open browser is a screen
+An agent can also show something on an open browser and ask a question there, through browser_mod - the same thing
+the `instances.<browser>.toast` / `.popup` / `.path` states do, but as a command with an answer:
+
+| Command | What it does |
+| --- | --- |
+| `getScreens {}` | the open browsers with their name (the one of their ioBroker object), their room, what they can show and the views they can be sent to |
+| `show {screen?, room?, kind, ..., seconds?, title?}` | `text` a notification, `view` goes to a view, `image` / `url` / `camera` a popup with a picture, a web page or the live picture of a camera entity of this instance. Without `screen` and `room` every open browser |
+| `hide {screen?}` | closes the popup again |
+| `ask {text, answers, screen?, timeoutSec?}` | a question with a button per answer, and waits for the tap: `{answer, index}` or `{timeout: true}` |
+
+These are the commands `screen.getScreens`, `screen.show`, `screen.hide` and `screen.ask` of the shared catalog of
+sendTo commands, so ioBroker.assistant can do "show the front door camera on the kitchen tablet" with this adapter
+without knowing it. A browser is a screen only while it is open.
+
 ## Trouble shooting
 If you messed up the YAML code and see a blank page but still have the top menu, enable edit mode (if not already enabled) from the menu and then open the menu again to access the "RAW Yaml Editor", where you see the complete YAML code and can clean it up.
 
