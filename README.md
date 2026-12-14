@@ -84,6 +84,8 @@ After that checkout modified version in `./build` folder. Then.
     ### for next frontend update, update of auto entities card will be necessary!
 -->
 ### **WORK IN PROGRESS**
+* (ipod86) Web component cards: a component whose manifest has `size.autoHeight` (contract of `@iobroker/web-components`, ioBroker/web-components#8) gets `autoHeight = true`, and the card follows its natural height: it grows when a section is opened and shrinks back
+* (ipod86) Web component cards: the editor keeps a saved choice of a `selectSendTo` setting that the adapter does not list (e.g. from another instance) instead of showing an empty field
 * (disaster123/Claude) Bubble Card's check for the "Bubble Card Tools" integration (`bubble_card_tools/list_modules`) is answered as "not installed" without an "Unknown request" line in the log every few seconds.
 * (disaster123/Claude) Bubble Card no longer logs a YAML parsing error in the browser console: its optional modules file `/local/bubble/bubble-modules.yaml` is answered with an empty file instead of the index page, other files below `/local/` with 404. A reload of a dashboard page (e.g. `/lovelace/home`) no longer logs "Unknown request".
 * (GermanBluefox) Statistics are no longer requested for boolean and string states (InfluxDB errors 'unsupported mean iterator type', #791)
