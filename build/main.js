@@ -26,6 +26,7 @@ var utils = __toESM(require("@iobroker/adapter-core"));
 var import_webserver = require("@iobroker/webserver");
 var import_server = __toESM(require("./lib/server"));
 var import_themesYaml = require("./lib/themesYaml");
+var import_stateUsages = require("./lib/stateUsages");
 const words = require("../admin/words");
 function formatEntityIds(obj) {
   if (!obj) {
@@ -99,11 +100,27 @@ function startAdapter(options) {
         }
       },
       message: (obj) => {
-        var _a, _b, _c;
+        var _a, _b, _c, _d, _e, _f;
         if (obj.command === "browse") {
           obj.callback && adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
+        } else if (obj.command === "getStateUsages") {
+          obj.callback && adapter.sendTo(
+            obj.from,
+            obj.command,
+            (0, import_stateUsages.getStateUsages)(obj.message, {
+              namespace: adapter.namespace,
+              entities: (_a = adapter.apiServer) == null ? void 0 : _a.getHassStates(),
+              dashboards: (_b = adapter.apiServer) == null ? void 0 : _b.getDashboardConfigs(),
+              resolveCardEntities: (card) => {
+                var _a2;
+                return ((_a2 = adapter.apiServer) == null ? void 0 : _a2.resolveCardEntities(card)) || [];
+              },
+              lang: (_c = adapter.apiServer) == null ? void 0 : _c.lang
+            }),
+            obj.callback
+          );
         } else if (obj.command === "regenerateEntityIds") {
-          const format = (_a = obj.message) == null ? void 0 : _a.format;
+          const format = (_d = obj.message) == null ? void 0 : _d.format;
           void adapter.apiServer._regenerateAutoEntityIds(format).then(
             (renamed) => obj.callback && adapter.sendTo(obj.from, obj.command, { renamed }, obj.callback)
           ).catch(
@@ -126,7 +143,7 @@ function startAdapter(options) {
           }
         } else if (obj.command === "deleteCard") {
           if (obj.callback) {
-            const file = (_b = obj.message) == null ? void 0 : _b.file;
+            const file = (_e = obj.message) == null ? void 0 : _e.file;
             void (async () => {
               if (file) {
                 try {
@@ -143,7 +160,7 @@ function startAdapter(options) {
           }
         } else if (obj.command === "getThemes") {
           if (obj.callback) {
-            const sent = (_c = obj.message) == null ? void 0 : _c.themes;
+            const sent = (_f = obj.message) == null ? void 0 : _f.themes;
             const themesYaml = typeof sent === "string" && sent.trim() ? sent : adapter.config.themes || "";
             let names = [];
             try {

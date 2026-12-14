@@ -2176,6 +2176,36 @@ class WebServer {
     }
 
     /**
+     * Internal: the config of every dashboard (main one first) with the name to show for it. Used by the
+     * `getStateUsages` message handler in main.ts to report which card shows a state.
+     *
+     * @returns array of {name, config}
+     */
+    getDashboardConfigs(): { name: string; config: unknown }[] {
+        const configs: { name: string; config: unknown }[] = [];
+        if (this._lovelaceConfig) {
+            configs.push({ name: this._modules.dashboard.mainDashboardName(), config: this._lovelaceConfig });
+        }
+        return configs.concat(this._modules.dashboard.listConfigs());
+    }
+
+    /**
+     * Internal: the entity_ids a card lists by filter instead of by name (`custom:auto-entities`), so a
+     * usage can be reported for them as well.
+     *
+     * @param card - one card of a dashboard config
+     * @returns the entity_ids the card shows, empty for every other card
+     */
+    resolveCardEntities(card: Record<string, unknown>): string[] {
+        if (card?.type !== 'custom:auto-entities') {
+            return [];
+        }
+        const entities: string[] = [];
+        handleAutoEntitiesCard(card, entities, entityData.entities);
+        return entities;
+    }
+
+    /**
      * Build the response for the frontend `get_states` message: a clean array of Home Assistant
      * state objects. We deliberately do NOT send the raw internal entities - those carry adapter
      * internals (context.STATE ioBroker ids, ATTRIBUTES/COMMANDS, etc.) the frontend doesn't need,
@@ -2984,8 +3014,28 @@ class WebServer {
         });
 
         this._app.use((req: any, res: any) => {
-            this.log.info(`Unknown request for ${req.url}`);
-            //res.send('unknown');
+            const urlPath = String(req.path || req.url).split('?')[0];
+            if (urlPath === '/local/bubble/bubble-modules.yaml') {
+                // Bubble Card loads its legacy modules file on every start. An empty file means "no
+                // modules"; a 404 makes it warn in the console, and the index page made it log a YAML
+                // parsing error, because it tried to read our HTML as YAML.
+                this.log.debug(`No Bubble Card modules file, answering ${req.url} with an empty one`);
+                res.type('text/yaml').send('');
+                return;
+            }
+            if (urlPath.startsWith('/local/')) {
+                // Home Assistant serves its www folder here. We have none (custom cards live in /cards/,
+                // /local/custom_ui/ is mapped above), so a file asked for here does not exist.
+                this.log.debug(`Not found: ${req.url}`);
+                res.status(404).send('Not found');
+                return;
+            }
+            if (String(req.headers?.accept || '').includes('text/html')) {
+                // A reload or bookmark of a frontend page (e.g. /lovelace/home): the frontend routes it.
+                this.log.debug(`Serving the index page for ${req.url}`);
+            } else {
+                this.log.info(`Unknown request for ${req.url}`);
+            }
             res.send(this._renderIndex());
         });
 

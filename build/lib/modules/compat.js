@@ -72,6 +72,16 @@ class CompatModule {
       case "manifest/list":
         this.sendResponse(ws, message.id, []);
         return true;
+      case "bubble_card_tools/list_modules":
+        ws.send(
+          JSON.stringify({
+            id: message.id,
+            type: "result",
+            success: false,
+            error: { code: "unknown_command", message: "Unknown command." }
+          })
+        );
+        return true;
       default:
         return false;
     }

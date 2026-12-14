@@ -73,6 +73,8 @@ class StatisticsRecorder {
   dataSingleton;
   getCostStatistic;
   getCurrency;
+  /** common.type of the state behind an entity, cached for a short time (a dashboard reload asks again). */
+  stateTypes = /* @__PURE__ */ new Map();
   /**
    * Constructor
    *
@@ -136,6 +138,30 @@ class StatisticsRecorder {
       out.push(...await fetchPage(pageStart, Math.min(end, pageStart + pageSpan)));
     }
     return out;
+  }
+  /**
+   * Whether statistics (mean/min/max/...) can be built for a state. Only numeric states have them;
+   * InfluxDB, for example, rejects a mean over boolean or string values. Like Home Assistant, an
+   * entity without statistics is simply left out of the result.
+   *
+   * @param id - ioBroker state id
+   * @returns false when the object says the state is not a number
+   */
+  async _hasStatistics(id) {
+    var _a;
+    const STATE_TYPE_CACHE_MS = 6e4;
+    let cached = this.stateTypes.get(id);
+    if (!cached || Date.now() - cached.ts > STATE_TYPE_CACHE_MS) {
+      let type;
+      try {
+        const obj = await this.adapter.getForeignObjectAsync(id);
+        type = (_a = obj == null ? void 0 : obj.common) == null ? void 0 : _a.type;
+      } catch {
+      }
+      cached = { type, ts: Date.now() };
+      this.stateTypes.set(id, cached);
+    }
+    return !cached.type || cached.type === "number";
   }
   /**
    * Process message from the frontend.
@@ -317,6 +343,11 @@ class StatisticsRecorder {
             this.log.warn(`Entity ${entityId} not found`);
             continue;
           }
+          const stateId = entity.context.STATE.getId || entity.context.STATE.setId || "";
+          if (stateId && !await this._hasStatistics(stateId)) {
+            this.log.debug(`No statistics for ${entityId}: ${stateId} is not a number`);
+            continue;
+          }
           this.log.debug(`Getting metadata for ${entityId}`);
           const unitClass = unitClassForDeviceClass(entity.attributes.device_class);
           const isSum = isSumStatistic(entity.attributes.device_class);
@@ -415,6 +446,10 @@ class StatisticsRecorder {
           }
           const id = entity.context.STATE.getId || entity.context.STATE.setId || "";
           if (!id) {
+            continue;
+          }
+          if (!await this._hasStatistics(id)) {
+            this.log.debug(`No statistics for ${entityId}: ${id} is not a number`);
             continue;
           }
           const units = message.units;

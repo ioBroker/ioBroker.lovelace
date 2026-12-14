@@ -1780,6 +1780,34 @@ ${hideScript.join("\n")}
     return entityData.entities;
   }
   /**
+   * Internal: the config of every dashboard (main one first) with the name to show for it. Used by the
+   * `getStateUsages` message handler in main.ts to report which card shows a state.
+   *
+   * @returns array of {name, config}
+   */
+  getDashboardConfigs() {
+    const configs = [];
+    if (this._lovelaceConfig) {
+      configs.push({ name: this._modules.dashboard.mainDashboardName(), config: this._lovelaceConfig });
+    }
+    return configs.concat(this._modules.dashboard.listConfigs());
+  }
+  /**
+   * Internal: the entity_ids a card lists by filter instead of by name (`custom:auto-entities`), so a
+   * usage can be reported for them as well.
+   *
+   * @param card - one card of a dashboard config
+   * @returns the entity_ids the card shows, empty for every other card
+   */
+  resolveCardEntities(card) {
+    if ((card == null ? void 0 : card.type) !== "custom:auto-entities") {
+      return [];
+    }
+    const entities = [];
+    (0, import_autoEntities.handleAutoEntitiesCard)(card, entities, entityData.entities);
+    return entities;
+  }
+  /**
    * Build the response for the frontend `get_states` message: a clean array of Home Assistant
    * state objects. We deliberately do NOT send the raw internal entities - those carry adapter
    * internals (context.STATE ioBroker ids, ATTRIBUTES/COMMANDS, etc.) the frontend doesn't need,
@@ -2418,7 +2446,23 @@ ${hideScript.join("\n")}
       res.json(await this._modules.calendar.getRestEvents(req.params.entity_id, start, end, user));
     });
     this._app.use((req, res) => {
-      this.log.info(`Unknown request for ${req.url}`);
+      var _a;
+      const urlPath = String(req.path || req.url).split("?")[0];
+      if (urlPath === "/local/bubble/bubble-modules.yaml") {
+        this.log.debug(`No Bubble Card modules file, answering ${req.url} with an empty one`);
+        res.type("text/yaml").send("");
+        return;
+      }
+      if (urlPath.startsWith("/local/")) {
+        this.log.debug(`Not found: ${req.url}`);
+        res.status(404).send("Not found");
+        return;
+      }
+      if (String(((_a = req.headers) == null ? void 0 : _a.accept) || "").includes("text/html")) {
+        this.log.debug(`Serving the index page for ${req.url}`);
+      } else {
+        this.log.info(`Unknown request for ${req.url}`);
+      }
       res.send(this._renderIndex());
     });
     this._wss = new WebSocket.Server({ server: this._server });

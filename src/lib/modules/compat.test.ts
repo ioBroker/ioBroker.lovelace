@@ -74,3 +74,23 @@ describe('modules/compat http/config', function () {
         expect(responses[0].result.default).to.deep.equal(responses[0].result.stable);
     });
 });
+
+describe('modules/compat bubble_card_tools/list_modules', function () {
+    it('answers that Bubble Card Tools is not installed, and handles the message', function () {
+        // Bubble Card asks for it on every start and every few seconds after; unhandled, each
+        // question logged "Unknown request: {"type":"bubble_card_tools/list_modules"}".
+        const raw: string[] = [];
+        const mod = new CompatModule({ sendResponse: () => {} });
+
+        const handled = mod.processMessage(
+            { send: (data: string) => raw.push(data) },
+            { type: 'bubble_card_tools/list_modules', id: 60 },
+        );
+
+        expect(handled).to.equal(true);
+        expect(raw).to.have.length(1);
+        const answer = JSON.parse(raw[0]);
+        expect(answer).to.include({ id: 60, type: 'result', success: false });
+        expect(answer.error.code).to.equal('unknown_command');
+    });
+});
