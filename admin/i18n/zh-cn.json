@@ -448,5 +448,10 @@
     "window — on: Open / off: Closed": "window — 开: 打开 / 关: 关闭",
     "window — window": "window — 窗户",
     "Working": "工作中",
-    "Zone position and radius": "区域位置和半径"
+    "Zone position and radius": "区域位置和半径",
+    "TV remote keys as buttons": "电视遥控按键作为按钮",
+    "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "电视最多有 32 个按键。每个按键都会生成一个以电视名称开头的 button 实体。",
+    "Navigation keys only": "仅导航键",
+    "Every key of the device": "设备的所有按键",
+    "No key buttons": "不创建按键按钮"
 }

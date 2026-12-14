@@ -4,6 +4,7 @@
 * [Notifications](#notifications)
 * [Voice control](#voice-control)
 * [Video / live streams](#video--live-streams)
+* [Televisions](#televisions)
 * [Where a datapoint is used](#where-a-datapoint-is-used)
 * [Trouble shooting](#trouble-shooting)
 
@@ -55,6 +56,29 @@ card:
 ```
 
 (Thanks to @Vippis2000 in [#575](https://github.com/ioBroker/ioBroker.lovelace/issues/575).)
+
+## Televisions
+A device with a power state and a remote-control state (`switch.power` + `media.key`) is detected as a TV and becomes
+a `media_player` with `device_class: tv`: power, volume, mute and the transport buttons work as on any other player,
+the input of the TV is its `source` (so the media card shows a dropdown with HDMI 1, TV, ...), and the running app is
+shown as `app_name`. A TV that has no play/pause state of its own gets those services from the keys of its remote.
+
+Home Assistant has no media-player service for everything else, so those states become entities of their own, each one
+named after the TV:
+
+* the keys of the remote as `button` entities, e.g. `button.living_room_tv_channel_up`
+* the app as a `select`, e.g. `select.living_room_tv_app`, so an app can be started
+* the art mode of a picture frame TV as a `switch`
+
+A remote control has up to 32 keys, which would bury the rest of the entity list, so the instance setting
+**TV remote keys as buttons** decides what is created:
+
+* *Navigation keys only* (default): arrows, select, back, exit, home, menu, info, guide and channel up/down
+* *Every key of the device*: also the digits, the colour keys and the transport keys
+* *No key buttons*: none at all
+
+Only the keys the device lists in `common.states` of its key state are created - most adapters list the subset their
+device really has, with its own labels, and those labels are used for the names.
 
 ## Where a datapoint is used
 The admin object browser can show where a datapoint is used (tab "Usage" of an object, markers in the tree, and the

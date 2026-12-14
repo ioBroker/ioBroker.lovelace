@@ -1,0 +1,191 @@
+{
+    "adapter.0.tv.LivingRoom": {
+        "type": "device",
+        "common": {
+            "name": "Living Room TV"
+        },
+        "native": {},
+        "_id": "adapter.0.tv.LivingRoom",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.tv.LivingRoom.power": {
+        "type": "state",
+        "common": {
+            "name": "Living Room TV Power",
+            "read": true,
+            "write": true,
+            "role": "switch.power",
+            "type": "boolean"
+        },
+        "native": {},
+        "_id": "adapter.0.tv.LivingRoom.power",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "state": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.tv.LivingRoom.key": {
+        "type": "state",
+        "common": {
+            "name": "Living Room TV Key",
+            "read": false,
+            "write": true,
+            "role": "media.key",
+            "type": "string",
+            "states": {
+                "UP": "Up",
+                "DOWN": "Down",
+                "LEFT": "Left",
+                "RIGHT": "Right",
+                "SELECT": "Select",
+                "BACK": "Back",
+                "HOME": "Home",
+                "CHANNEL_UP": "Channel up",
+                "CHANNEL_DOWN": "Channel down",
+                "NUMBER_1": "1",
+                "PLAY": "Play",
+                "PAUSE": "Pause"
+            }
+        },
+        "native": {},
+        "_id": "adapter.0.tv.LivingRoom.key",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "state": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.tv.LivingRoom.volume": {
+        "type": "state",
+        "common": {
+            "name": "Living Room TV Volume",
+            "read": true,
+            "write": true,
+            "role": "level.volume",
+            "type": "number",
+            "min": 0,
+            "max": 100,
+            "unit": "%"
+        },
+        "native": {},
+        "_id": "adapter.0.tv.LivingRoom.volume",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "state": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.tv.LivingRoom.mute": {
+        "type": "state",
+        "common": {
+            "name": "Living Room TV Mute",
+            "read": true,
+            "write": true,
+            "role": "media.mute",
+            "type": "boolean"
+        },
+        "native": {},
+        "_id": "adapter.0.tv.LivingRoom.mute",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "state": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.tv.LivingRoom.input": {
+        "type": "state",
+        "common": {
+            "name": "Living Room TV Input",
+            "read": true,
+            "write": true,
+            "role": "media.input",
+            "type": "string",
+            "states": {
+                "TV": "TV",
+                "HDMI1": "HDMI 1",
+                "HDMI2": "HDMI 2"
+            }
+        },
+        "native": {},
+        "_id": "adapter.0.tv.LivingRoom.input",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "state": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.tv.LivingRoom.app": {
+        "type": "state",
+        "common": {
+            "name": "Living Room TV App",
+            "read": true,
+            "write": true,
+            "role": "media.app",
+            "type": "string",
+            "states": {
+                "NETFLIX": "Netflix",
+                "YOUTUBE": "YouTube"
+            }
+        },
+        "native": {},
+        "_id": "adapter.0.tv.LivingRoom.app",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "state": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.tv.LivingRoom.artMode": {
+        "type": "state",
+        "common": {
+            "name": "Living Room TV Art mode",
+            "read": true,
+            "write": true,
+            "role": "switch.mode.art",
+            "type": "boolean"
+        },
+        "native": {},
+        "_id": "adapter.0.tv.LivingRoom.artMode",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "state": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    }
+}

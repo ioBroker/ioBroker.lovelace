@@ -448,5 +448,10 @@
     "window — on: Open / off: Closed": "window — aan: Open / uit: Dicht",
     "window — window": "window — Raam",
     "Working": "Actief",
-    "Zone position and radius": "Zonepositie en radius"
+    "Zone position and radius": "Zonepositie en radius",
+    "TV remote keys as buttons": "Toetsen van de tv-afstandsbediening als knoppen",
+    "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "Een tv kent tot 32 toetsen. Elke toets wordt een button-entiteit met de naam van de tv ervoor.",
+    "Navigation keys only": "Alleen navigatietoetsen",
+    "Every key of the device": "Alle toetsen van het apparaat",
+    "No key buttons": "Geen toetsknoppen"
 }

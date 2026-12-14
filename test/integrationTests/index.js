@@ -31,6 +31,7 @@ const config_tests = require('./config_tests');
 const calendar_tests = require('./calendar_tests');
 const notifications_tests = require('./notifications_tests');
 const state_usages_tests = require('./state_usages_tests');
+const tv_tests = require('./tv_integration_tests');
 
 exports.runTests = function (suite) {
     alarm_control_tests.runTests(suite);
@@ -42,6 +43,7 @@ exports.runTests = function (suite) {
     input_select_tests.runTests(suite);
     light_tests.runTests(suite);
     media_player_tests.runTests(suite);
+    tv_tests.runTests(suite);
     sensor_tests.runTests(suite);
     weather_tests.runTests(suite);
     object_change_tests.runTests(suite);

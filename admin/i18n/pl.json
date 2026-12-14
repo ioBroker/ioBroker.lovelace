@@ -448,5 +448,10 @@
     "window — on: Open / off: Closed": "window — wł: Otwarte / wył: Zamknięte",
     "window — window": "window — Okno",
     "Working": "Pracuje",
-    "Zone position and radius": "Pozycja i promień strefy"
+    "Zone position and radius": "Pozycja i promień strefy",
+    "TV remote keys as buttons": "Przyciski pilota TV jako przyciski",
+    "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "Telewizor ma do 32 przycisków. Każdy przycisk staje się encją button z nazwą telewizora.",
+    "Navigation keys only": "Tylko przyciski nawigacji",
+    "Every key of the device": "Wszystkie przyciski urządzenia",
+    "No key buttons": "Bez przycisków klawiszy"
 }

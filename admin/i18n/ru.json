@@ -448,5 +448,10 @@
     "window — on: Open / off: Closed": "window — вкл: Открыто / выкл: Закрыто",
     "window — window": "window — Окно",
     "Working": "Работает",
-    "Zone position and radius": "Положение зоны и радиус"
+    "Zone position and radius": "Положение зоны и радиус",
+    "TV remote keys as buttons": "Кнопки пульта телевизора как кнопки",
+    "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "Телевизор знает до 32 кнопок. Каждая кнопка становится объектом button с именем телевизора.",
+    "Navigation keys only": "Только кнопки навигации",
+    "Every key of the device": "Все кнопки устройства",
+    "No key buttons": "Без кнопок"
 }

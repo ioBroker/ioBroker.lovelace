@@ -448,5 +448,10 @@
     "window — on: Open / off: Closed": "window — on: Open / off: Closed",
     "window — window": "window",
     "Working": "Working",
-    "Zone position and radius": "Zone position and radius"
+    "Zone position and radius": "Zone position and radius",
+    "TV remote keys as buttons": "TV remote keys as buttons",
+    "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.",
+    "Navigation keys only": "Navigation keys only",
+    "Every key of the device": "Every key of the device",
+    "No key buttons": "No key buttons"
 }

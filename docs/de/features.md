@@ -4,6 +4,7 @@
 * [Benachrichtigungen](#benachrichtigungen)
 * [Sprachsteuerung](#sprachsteuerung)
 * [Video / Live-Stream anzeigen](#video--live-stream-anzeigen)
+* [Fernseher](#fernseher)
 * [Wo ein Datenpunkt verwendet wird](#wo-ein-datenpunkt-verwendet-wird)
 * [Fehlersuche](#fehlersuche)
 
@@ -55,6 +56,31 @@ card:
 ```
 
 (Danke an @Vippis2000 in [#575](https://github.com/ioBroker/ioBroker.lovelace/issues/575).)
+
+## Fernseher
+Ein Gerät mit Power-Status und Fernbedienungs-Status (`switch.power` + `media.key`) wird als Fernseher erkannt und
+wird ein `media_player` mit `device_class: tv`: Power, Lautstärke, Mute und die Transport-Tasten funktionieren wie bei
+jedem anderen Player, der Eingang des Fernsehers ist seine `source` (die Media-Karte zeigt also ein Auswahlfeld mit
+HDMI 1, TV, ...) und die laufende App steht als `app_name` dran. Hat ein Fernseher keinen eigenen Play-/Pause-Status,
+kommen diese Services von den Tasten seiner Fernbedienung.
+
+Für alles Weitere hat Home Assistant keinen Media-Player-Service, deshalb werden daraus eigene Entitäten - jede mit
+dem Namen des Fernsehers davor:
+
+* die Tasten der Fernbedienung als `button`-Entitäten, z.B. `button.wohnzimmer_tv_channel_up`
+* die App als `select`, z.B. `select.wohnzimmer_tv_app`, damit man eine App starten kann
+* der Art-Mode eines Bilderrahmen-Fernsehers als `switch`
+
+Eine Fernbedienung hat bis zu 32 Tasten, was die restliche Entitätenliste zuschütten würde. Die Instanz-Einstellung
+**Fernbedienungstasten des TVs als Buttons** legt deshalb fest, was angelegt wird:
+
+* *Nur Navigationstasten* (Standard): Pfeile, Select, Zurück, Exit, Home, Menü, Info, Guide und Kanal auf/ab
+* *Alle Tasten des Geräts*: zusätzlich die Zifferntasten, die Farbtasten und die Transport-Tasten
+* *Keine Tasten-Buttons*: gar keine
+
+Angelegt werden nur die Tasten, die das Gerät in `common.states` seines Tasten-Status aufführt - die meisten Adapter
+listen dort genau die Tasten, die das Gerät wirklich kann, mit eigenen Beschriftungen, und die werden für die Namen
+verwendet.
 
 ## Wo ein Datenpunkt verwendet wird
 Der Objektbrowser im Admin kann anzeigen, wo ein Datenpunkt verwendet wird (Tab "Verwendung" eines Objekts,
