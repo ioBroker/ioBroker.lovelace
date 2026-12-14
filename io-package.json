@@ -153,6 +153,7 @@
     "supportCustoms": true,
     "messagebox": true,
     "supportedMessages": {
+      "help": true,
       "stateUsages": true
     },
     "connectionType": "local",

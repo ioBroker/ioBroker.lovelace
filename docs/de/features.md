@@ -5,6 +5,7 @@
 * [Sprachsteuerung](#sprachsteuerung)
 * [Video / Live-Stream anzeigen](#video--live-stream-anzeigen)
 * [Wo ein Datenpunkt verwendet wird](#wo-ein-datenpunkt-verwendet-wird)
+* [Für KI-Agenten und Skripte](#für-ki-agenten-und-skripte)
 * [Fehlersuche](#fehlersuche)
 
 ## Benachrichtigungen
@@ -75,6 +76,33 @@ gehören zur Karte, in der sie stecken, und die Entitäten einer `custom:auto-en
 Filter aufgelöst.
 
 Es antworten nur laufende Instanzen, die Instanz muss also gestartet sein.
+
+## Für KI-Agenten und Skripte
+Ein KI-Agent im ioBroker-System (ioBroker.assistant, pi-agent, ein MCP-Server) kann den Adapter fragen, was er
+kann, und ein Dashboard bauen. Aus den ioBroker-Objekt-IDs allein kann er keine Karte schreiben: eine Karte
+braucht die `entity_id`, die der Adapter für ein Gerät gebildet hat (`light.wohnzimmer_lampe`), und die kennt nur
+der Adapter.
+
+`help` an die Instanz liefert eine Beschreibung von allem Folgenden, geschrieben für einen Agenten:
+
+```js
+sendTo('lovelace.0', 'help', {}, answer => console.log(answer.help));
+```
+
+Die Kommandos:
+
+| Kommando | Antwort |
+| --- | --- |
+| `getEntities {search?, domain?, room?, function?, id?, attributes?, limit?, offset?}` | die Entitäten mit `entity_id`, Name, Raum, Gewerk, Device-Class, Einheit und dem ioBroker-Status dahinter. `id` nimmt eine ioBroker-Status-ID und antwortet mit den Entitäten, die daraus gebaut wurden - so kommt man vom Datenpunkt zu seiner Karte |
+| `getDashboards {}` | alle Dashboards mit ihren Ansichten und der Anzahl Karten |
+| `getDashboardConfig {dashboard?}` | die gespeicherte Konfiguration eines Dashboards, ohne Angabe die des Haupt-Dashboards |
+| `setDashboardConfig {dashboard?, config}` | speichert eine Konfiguration und zeigt sie in allen offenen Browsern. Die Antwort enthält `unknownEntities`: die `entity_id`s der Konfiguration, die der Adapter nicht bereitstellt - ein Agent, der eine erfunden hat, merkt es damit |
+| `getCardTypes {}` | die in dieser Instanz installierten eigenen Karten, mit dem `custom:...`-Typ, den eine Karte benutzen muss |
+
+`setDashboardConfig` ersetzt die komplette Konfiguration eines Dashboards. Ein Agent sollte sie also vorher mit
+`getDashboardConfig` lesen und aufheben - das ist der einzige Weg zurück. Der Adapter sagt dem Agenten das in
+seinem `help`-Text, aber das Dashboard ist deins: lass dir die alte Konfiguration geben, bevor ein Agent es
+ändert.
 
 ## Fehlersuche
 Wenn der YAML-Code kaputt ist und eine leere Seite erscheint, aber das obere Menü noch da ist, kann man im Menü den Bearbeitungsmodus aktivieren (falls noch nicht aktiv) und dann über das Menü den „RAW Yaml Editor“ öffnen, in dem der vollständige YAML-Code steht und bereinigt werden kann.

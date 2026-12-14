@@ -31,6 +31,7 @@ const config_tests = require('./config_tests');
 const calendar_tests = require('./calendar_tests');
 const notifications_tests = require('./notifications_tests');
 const state_usages_tests = require('./state_usages_tests');
+const agent_api_tests = require('./agent_api_tests');
 
 exports.runTests = function (suite) {
     alarm_control_tests.runTests(suite);
@@ -65,4 +66,5 @@ exports.runTests = function (suite) {
     calendar_tests.runTests(suite);
     notifications_tests.runTests(suite);
     state_usages_tests.runTests(suite);
+    agent_api_tests.runTests(suite);
 };

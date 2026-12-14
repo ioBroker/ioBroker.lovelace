@@ -1,0 +1,141 @@
+/* global it before */
+const tools = require('./testTools');
+const expect = require('chai').expect;
+
+exports.runTests = function (suite) {
+    suite('agent api', getHarness => {
+        let harness;
+        let entities;
+        let objects;
+
+        const jsonFiles = ['../testData/light_brightness.json'];
+        const idsWithEnums = ['adapter.0.light.BrightnessWithState'];
+        const initialStates = [];
+        const deviceId = 'adapter.0.light.BrightnessWithState';
+
+        before(async () => {
+            tools.clearClient();
+            harness = getHarness();
+            objects = await tools.loadMultipleObjects(jsonFiles);
+            entities = await tools.startAndGetEntities(harness, objects, idsWithEnums, initialStates);
+        });
+
+        it('answers help with the command list an agent filters by', async () => {
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'help', {});
+            expect(answer).to.have.property('help').that.is.a('string');
+            expect(answer.help).to.include('getEntities');
+            expect(answer.commands).to.be.an('array').and.not.empty;
+            const names = answer.commands.map(c => c.command);
+            expect(names).to.include.members(['help', 'getEntities', 'getDashboards', 'setDashboardConfig']);
+            // every command says whether it changes something (rule 11 of the shared catalog)
+            for (const command of answer.commands) {
+                expect(command.write, command.command).to.be.a('boolean');
+            }
+            expect(answer.commands.find(c => c.command === 'setDashboardConfig').write).to.be.true;
+        });
+
+        it('answers an unknown command instead of letting the caller run into its timeout', async () => {
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'noSuchCommand', {});
+            expect(answer).to.have.property('reason', 'NOT_SUPPORTED');
+            expect(answer.error).to.include('noSuchCommand');
+            expect(answer.commands).to.include('getEntities');
+        });
+
+        it('answers getEntities with the entity_id and the ioBroker state behind it', async () => {
+            const entity = entities.find(e => e.context.deviceId === deviceId);
+            expect(entity).to.be.ok;
+
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'getEntities', {});
+            expect(answer.total).to.be.above(0);
+            expect(answer.domains).to.be.an('object');
+
+            const found = answer.entities.find(e => e.id === entity.entity_id);
+            expect(found, `entity ${entity.entity_id} in the answer`).to.be.ok;
+            expect(found.domain).to.equal(entity.entity_id.split('.')[0]);
+            expect(found.name).to.equal(entity.attributes.friendly_name);
+            expect(found.iobId).to.include(`${deviceId}.state`);
+        });
+
+        it('finds the entities of one ioBroker state', async () => {
+            const entity = entities.find(e => e.context.deviceId === deviceId);
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'getEntities', {
+                id: `${deviceId}.brightness`,
+                attributes: true,
+            });
+            expect(answer.entities.map(e => e.id)).to.include(entity.entity_id);
+            const found = answer.entities.find(e => e.id === entity.entity_id);
+            expect(found.attributes).to.be.an('object');
+            expect(found.attributes.brightness).to.include(`${deviceId}.brightness`);
+        });
+
+        it('filters getEntities by domain and search', async () => {
+            const entity = entities.find(e => e.context.deviceId === deviceId);
+            const domain = entity.entity_id.split('.')[0];
+            const byDomain = await tools.sendToAsync(harness, 'lovelace.0', 'getEntities', { domain });
+            expect(byDomain.entities.every(e => e.domain === domain)).to.be.true;
+            expect(byDomain.entities.map(e => e.id)).to.include(entity.entity_id);
+
+            const bySearch = await tools.sendToAsync(harness, 'lovelace.0', 'getEntities', {
+                search: entity.entity_id.split('.')[1],
+            });
+            expect(bySearch.entities.map(e => e.id)).to.include(entity.entity_id);
+        });
+
+        it('answers getDashboards with the main dashboard and its views', async () => {
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'getDashboards', {});
+            expect(answer.dashboards).to.be.an('array').and.not.empty;
+            const main = answer.dashboards.find(d => d.main);
+            expect(main, 'the main dashboard').to.be.ok;
+            expect(main.id).to.equal('lovelace');
+            // the harness puts a card for every entity on one view
+            expect(main.views).to.be.an('array').and.not.empty;
+            expect(main.views[0].cards).to.be.above(0);
+        });
+
+        it('answers getCardTypes without the frontend cards', async () => {
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'getCardTypes', {});
+            expect(answer.cards).to.be.an('array');
+            for (const card of answer.cards) {
+                expect(card.type).to.match(/^custom:/);
+            }
+        });
+
+        it('refuses a configuration that is not a dashboard configuration', async () => {
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', {
+                config: { notViews: [] },
+            });
+            expect(answer).to.have.property('reason', 'BAD_REQUEST');
+        });
+
+        it('stores a dashboard configuration and names the entity_ids it does not serve', async () => {
+            const entity = entities.find(e => e.context.deviceId === deviceId);
+            const before = await tools.sendToAsync(harness, 'lovelace.0', 'getDashboardConfig', {});
+            expect(before).to.have.property('dashboard', 'lovelace');
+            expect(before.config).to.have.property('views');
+
+            const config = {
+                views: [
+                    {
+                        title: 'Agent view',
+                        path: 'agent',
+                        cards: [
+                            { type: 'entities', entities: [entity.entity_id, 'light.not_served_by_us'] },
+                            { type: 'vertical-stack', cards: [{ type: 'tile', entity: entity.entity_id }] },
+                        ],
+                    },
+                ],
+            };
+            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config });
+            expect(answer).to.have.property('ok', true);
+            expect(answer.views).to.equal(1);
+            expect(answer.cards).to.equal(3);
+            expect(answer.unknownEntities).to.deep.equal(['light.not_served_by_us']);
+
+            const stored = await tools.sendToAsync(harness, 'lovelace.0', 'getDashboardConfig', {});
+            expect(stored.config.views[0].title).to.equal('Agent view');
+
+            // put the dashboard of the harness back, so a later test still finds its cards
+            await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config: before.config });
+        });
+    });
+};

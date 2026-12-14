@@ -8,6 +8,16 @@ import type http2 from 'node:http2';
 import ApiServer from './lib/server';
 import { parseThemes } from './lib/themesYaml';
 import { getStateUsages } from './lib/stateUsages';
+import {
+    agentGetCardTypes,
+    agentGetDashboardConfig,
+    agentGetDashboards,
+    agentGetEntities,
+    agentHelp,
+    agentSetDashboardConfig,
+    unknownCommand,
+    type AgentContext,
+} from './lib/agentApi';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const words = require('../admin/words');
 
@@ -160,7 +170,43 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
             },
 
             message: (obj: ioBroker.Message) => {
-                if (obj.command === 'browse') {
+                /** What the agent API needs from the running server. */
+                const agentContext = (): AgentContext => ({
+                    entities: () => adapter.apiServer.getHassStates() as unknown[],
+                    dashboards: () => adapter.apiServer.getDashboardList(),
+                    setDashboardConfig: (config: unknown, urlPath?: string) =>
+                        adapter.apiServer.setDashboardConfig(config, urlPath),
+                    listCards: () => adapter.apiServer.listCards(),
+                });
+                /**
+                 * Answer a command of the agent API, which may be built asynchronously.
+                 *
+                 * @param result - the answer, or a promise of it
+                 */
+                const answer = (result: unknown): void => {
+                    if (!obj.callback) {
+                        return;
+                    }
+                    void Promise.resolve(result)
+                        .catch((e: Error) => ({ error: e.message || String(e) }))
+                        .then(value => adapter.sendTo(obj.from, obj.command, value, obj.callback));
+                };
+
+                if (obj.command === 'help') {
+                    // Every instance with common.supportedMessages.help answers this: what the adapter can
+                    // do, for an AI agent (ioBroker.assistant, pi-agent) that does not know it.
+                    answer(agentHelp());
+                } else if (obj.command === 'getEntities') {
+                    answer(agentGetEntities(obj.message, adapter.apiServer.getHassStates() as unknown[]));
+                } else if (obj.command === 'getDashboards') {
+                    answer(agentGetDashboards(adapter.apiServer.getDashboardList()));
+                } else if (obj.command === 'getDashboardConfig') {
+                    answer(agentGetDashboardConfig(obj.message, adapter.apiServer.getDashboardList()));
+                } else if (obj.command === 'setDashboardConfig') {
+                    answer(agentSetDashboardConfig(obj.message, agentContext()));
+                } else if (obj.command === 'getCardTypes') {
+                    answer(agentGetCardTypes(agentContext()));
+                } else if (obj.command === 'browse') {
                     obj.callback &&
                         adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
                 } else if (obj.command === 'getStateUsages') {
@@ -323,6 +369,11 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                             adapter.sendTo(obj.from, obj.command, 'Internal error - Message null', obj.callback);
                         }
                     }
+                } else {
+                    // Rule 4 of the shared catalog of sendTo commands: answer every message that has a
+                    // callback, an unknown one included - without an answer the caller waits for its whole
+                    // timeout (ioBroker.assistant gives 5 s, other callers much more).
+                    answer(unknownCommand(obj.command));
                 }
             },
         }) as any,

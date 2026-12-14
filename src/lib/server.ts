@@ -2190,6 +2190,48 @@ class WebServer {
     }
 
     /**
+     * Internal: every dashboard with its url_path, the main one (`lovelace`) first. The `url_path` is what
+     * the frontend and the `*DashboardConfig` messages address a dashboard with. Used by the agent API.
+     *
+     * @returns array of {id, name, main, config}
+     */
+    getDashboardList(): { id: string; name: string; main: boolean; config: unknown }[] {
+        const list: { id: string; name: string; main: boolean; config: unknown }[] = [
+            {
+                id: 'lovelace',
+                name: this._modules.dashboard.mainDashboardName(),
+                main: true,
+                config: this._lovelaceConfig || { views: [] },
+            },
+        ];
+        for (const dashboard of this._modules.dashboard.listConfigs()) {
+            list.push({ id: dashboard.id, name: dashboard.name, main: false, config: dashboard.config });
+        }
+        return list;
+    }
+
+    /**
+     * Internal: store the configuration of a dashboard, as the frontend does when the user saves it, and
+     * tell every open browser about it. Used by the `setDashboardConfig` message of the agent API.
+     *
+     * @param config - the whole dashboard configuration (`{views: [...]}`)
+     * @param urlPath - the url_path of the dashboard, `lovelace` / undefined for the main one
+     */
+    async setDashboardConfig(config: unknown, urlPath?: string): Promise<void> {
+        await this._setLayoutConfig(config, urlPath);
+        if (urlPath && urlPath !== 'lovelace') {
+            // A dashboard config is only stored, so tell the open browsers about it here.
+            this._sendUpdate('lovelace_updated');
+        } else {
+            // _setLayoutConfig writes the main config as an object and returns before the write is
+            // through; the local copy is only refreshed when the object-change event arrives. Set it
+            // here, so a caller that writes the config and reads it back right away (an agent doing
+            // read - change - write) does not get the old one.
+            this._lovelaceConfig = config;
+        }
+    }
+
+    /**
      * Internal: the entity_ids a card lists by filter instead of by name (`custom:auto-entities`), so a
      * usage can be reported for them as well.
      *
