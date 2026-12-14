@@ -17,7 +17,8 @@
           "xl": 5
         },
         "port": {
-          "type": "number",
+          // admin checks a field of this type against the ports other instances use and warns
+          "type": "port",
           "label": "Port",
           "min": 1,
           "max": 65535,
