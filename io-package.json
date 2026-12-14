@@ -370,7 +370,8 @@
     "maxBrowserInstances": 10,
     "pwaName": "ioBroker",
     "pwaShortName": "IoB",
-    "autoEntityIdFormat": "name"
+    "autoEntityIdFormat": "name",
+    "tvKeyButtons": "navigation"
   },
   "instanceObjects": [
     {

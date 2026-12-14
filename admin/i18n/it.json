@@ -448,5 +448,10 @@
     "window — on: Open / off: Closed": "window — on: Aperto / off: Chiuso",
     "window — window": "window — Finestra",
     "Working": "In funzione",
-    "Zone position and radius": "Posizione e raggio della zona"
+    "Zone position and radius": "Posizione e raggio della zona",
+    "TV remote keys as buttons": "Tasti del telecomando TV come pulsanti",
+    "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "Un televisore ha fino a 32 tasti. Ogni tasto diventa un'entità button con il nome del televisore.",
+    "Navigation keys only": "Solo tasti di navigazione",
+    "Every key of the device": "Tutti i tasti del dispositivo",
+    "No key buttons": "Nessun pulsante dei tasti"
 }

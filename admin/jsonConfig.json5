@@ -208,6 +208,22 @@
           "lg": 3,
           "xl": 3
         },
+        "tvKeyButtons": {
+          "type": "select",
+          "label": "TV remote keys as buttons",
+          "help": "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.",
+          "newLine": true,
+          "options": [
+            { "value": "navigation", "label": "Navigation keys only" },
+            { "value": "all", "label": "Every key of the device" },
+            { "value": "none", "label": "No key buttons" }
+          ],
+          "xs": 12,
+          "sm": 12,
+          "md": 6,
+          "lg": 5,
+          "xl": 5
+        },
         "aliasOnly": {
           "type": "checkbox",
           "label": "AliasOnly",
