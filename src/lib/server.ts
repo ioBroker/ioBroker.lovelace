@@ -2176,6 +2176,36 @@ class WebServer {
     }
 
     /**
+     * Internal: the config of every dashboard (main one first) with the name to show for it. Used by the
+     * `getStateUsages` message handler in main.ts to report which card shows a state.
+     *
+     * @returns array of {name, config}
+     */
+    getDashboardConfigs(): { name: string; config: unknown }[] {
+        const configs: { name: string; config: unknown }[] = [];
+        if (this._lovelaceConfig) {
+            configs.push({ name: this._modules.dashboard.mainDashboardName(), config: this._lovelaceConfig });
+        }
+        return configs.concat(this._modules.dashboard.listConfigs());
+    }
+
+    /**
+     * Internal: the entity_ids a card lists by filter instead of by name (`custom:auto-entities`), so a
+     * usage can be reported for them as well.
+     *
+     * @param card - one card of a dashboard config
+     * @returns the entity_ids the card shows, empty for every other card
+     */
+    resolveCardEntities(card: Record<string, unknown>): string[] {
+        if (card?.type !== 'custom:auto-entities') {
+            return [];
+        }
+        const entities: string[] = [];
+        handleAutoEntitiesCard(card, entities, entityData.entities);
+        return entities;
+    }
+
+    /**
      * Build the response for the frontend `get_states` message: a clean array of Home Assistant
      * state objects. We deliberately do NOT send the raw internal entities - those carry adapter
      * internals (context.STATE ioBroker ids, ATTRIBUTES/COMMANDS, etc.) the frontend doesn't need,
