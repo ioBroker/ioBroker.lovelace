@@ -27,6 +27,8 @@ var import_webserver = require("@iobroker/webserver");
 var import_server = __toESM(require("./lib/server"));
 var import_themesYaml = require("./lib/themesYaml");
 var import_stateUsages = require("./lib/stateUsages");
+var import_agentApi = require("./lib/agentApi");
+var import_screenApi = require("./lib/screenApi");
 const words = require("../admin/words");
 function formatEntityIds(obj) {
   if (!obj) {
@@ -101,7 +103,47 @@ function startAdapter(options) {
       },
       message: (obj) => {
         var _a, _b, _c, _d, _e, _f;
-        if (obj.command === "browse") {
+        const agentContext = () => ({
+          entities: () => adapter.apiServer.getHassStates(),
+          dashboards: () => adapter.apiServer.getDashboardList(),
+          setDashboardConfig: (config, urlPath) => adapter.apiServer.setDashboardConfig(config, urlPath),
+          listCards: () => adapter.apiServer.listCards()
+        });
+        const answer = (result) => {
+          if (!obj.callback) {
+            return;
+          }
+          void Promise.resolve(result).catch((e) => ({ error: e.message || String(e) })).then((value) => adapter.sendTo(obj.from, obj.command, value, obj.callback));
+        };
+        if (obj.command === "help") {
+          answer((0, import_agentApi.agentHelp)());
+        } else if (obj.command === "getEntities") {
+          answer((0, import_agentApi.agentGetEntities)(obj.message, adapter.apiServer.getHassStates()));
+        } else if (obj.command === "getDashboards") {
+          answer((0, import_agentApi.agentGetDashboards)(adapter.apiServer.getDashboardList()));
+        } else if (obj.command === "getDashboardConfig") {
+          answer((0, import_agentApi.agentGetDashboardConfig)(obj.message, adapter.apiServer.getDashboardList()));
+        } else if (obj.command === "setDashboardConfig") {
+          answer((0, import_agentApi.agentSetDashboardConfig)(obj.message, agentContext()));
+        } else if (obj.command === "getCardTypes") {
+          answer((0, import_agentApi.agentGetCardTypes)(agentContext()));
+        } else if (obj.command === "getScreens") {
+          answer((0, import_screenApi.agentGetScreens)(adapter.apiServer.listScreens(), adapter.apiServer.listDashboardViews()));
+        } else if (obj.command === "show" || obj.command === "hide" || obj.command === "ask") {
+          const screenContext = {
+            screens: () => adapter.apiServer.listScreens(),
+            views: () => adapter.apiServer.listDashboardViews(),
+            hasEntity: (entityId) => adapter.apiServer.getHassStates().some(
+              (e) => e.entity_id === entityId
+            ),
+            send: (browserId, event) => adapter.apiServer.sendScreenEvent(browserId, event),
+            waitForAnswer: (askId, seconds, browserId) => adapter.apiServer.waitForAnswer(askId, seconds, browserId),
+            cancelAnswer: (askId) => adapter.apiServer.cancelAnswer(askId)
+          };
+          answer(
+            obj.command === "show" ? (0, import_screenApi.screenShow)(obj.message, screenContext) : obj.command === "hide" ? (0, import_screenApi.screenHide)(obj.message, screenContext) : (0, import_screenApi.screenAsk)(obj.message, screenContext)
+          );
+        } else if (obj.command === "browse") {
           obj.callback && adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
         } else if (obj.command === "getStateUsages") {
           obj.callback && adapter.sendTo(
@@ -220,6 +262,8 @@ function startAdapter(options) {
               adapter.sendTo(obj.from, obj.command, "Internal error - Message null", obj.callback);
             }
           }
+        } else {
+          answer((0, import_agentApi.unknownCommand)(obj.command));
         }
       }
     })

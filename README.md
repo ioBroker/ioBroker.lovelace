@@ -94,6 +94,8 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) Conditions of the type `sun` and `zone` are evaluated too, so a card can be visible after sunset or while somebody is in a zone.
 * (Garfonso/Claude) admin can show where a datapoint is used: the adapter answers `getStateUsages` with the entity, attribute or service call behind every state it uses, and with the dashboard card that shows it.
 * (Garfonso/Claude) New device type `tv`: a `media_player` with input, app and volume, plus a `button` per remote key, a `select` for the app and a `switch` for art mode. The setting "TV remote keys as buttons" decides which keys are created. (#786)
+* (Garfonso/Claude) AI agents can read the entity_ids and build dashboards: the adapter answers `help`, `getEntities`, `getDashboards`, `getDashboardConfig`, `setDashboardConfig` and `getCardTypes`, and answers an unknown message instead of letting the caller wait.
+* (Garfonso/Claude) Every open browser is a screen of the shared sendTo catalog: `getScreens`, `show` (text, view, picture, web page, camera), `hide` and `ask` (a question with buttons, answered by the tap).
 
 ### 7.5.0 (2026-11-29)
 * (ipod86) Widgets of ioBroker adapters (web components, as in vis-2) can be used as cards: the new card `iob-web-component-card` offers every web component of the installed adapters in the card picker, with an editor for its settings. Needs the new instance setting "Web component cards" (off by default). (#789)

@@ -8,6 +8,17 @@ import type http2 from 'node:http2';
 import ApiServer from './lib/server';
 import { parseThemes } from './lib/themesYaml';
 import { getStateUsages } from './lib/stateUsages';
+import {
+    agentGetCardTypes,
+    agentGetDashboardConfig,
+    agentGetDashboards,
+    agentGetEntities,
+    agentHelp,
+    agentSetDashboardConfig,
+    unknownCommand,
+    type AgentContext,
+} from './lib/agentApi';
+import { agentGetScreens, screenAsk, screenHide, screenShow, type ScreenContext } from './lib/screenApi';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const words = require('../admin/words');
 
@@ -160,7 +171,68 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
             },
 
             message: (obj: ioBroker.Message) => {
-                if (obj.command === 'browse') {
+                /** What the agent API needs from the running server. */
+                const agentContext = (): AgentContext => ({
+                    entities: () => adapter.apiServer.getHassStates() as unknown[],
+                    dashboards: () => adapter.apiServer.getDashboardList(),
+                    setDashboardConfig: (config: unknown, urlPath?: string) =>
+                        adapter.apiServer.setDashboardConfig(config, urlPath),
+                    listCards: () => adapter.apiServer.listCards(),
+                });
+                /**
+                 * Answer a command of the agent API, which may be built asynchronously.
+                 *
+                 * @param result - the answer, or a promise of it
+                 */
+                const answer = (result: unknown): void => {
+                    if (!obj.callback) {
+                        return;
+                    }
+                    void Promise.resolve(result)
+                        .catch((e: Error) => ({ error: e.message || String(e) }))
+                        .then(value => adapter.sendTo(obj.from, obj.command, value, obj.callback));
+                };
+
+                if (obj.command === 'help') {
+                    // Every instance with common.supportedMessages.help answers this: what the adapter can
+                    // do, for an AI agent (ioBroker.assistant, pi-agent) that does not know it.
+                    answer(agentHelp());
+                } else if (obj.command === 'getEntities') {
+                    answer(agentGetEntities(obj.message, adapter.apiServer.getHassStates() as unknown[]));
+                } else if (obj.command === 'getDashboards') {
+                    answer(agentGetDashboards(adapter.apiServer.getDashboardList()));
+                } else if (obj.command === 'getDashboardConfig') {
+                    answer(agentGetDashboardConfig(obj.message, adapter.apiServer.getDashboardList()));
+                } else if (obj.command === 'setDashboardConfig') {
+                    answer(agentSetDashboardConfig(obj.message, agentContext()));
+                } else if (obj.command === 'getCardTypes') {
+                    answer(agentGetCardTypes(agentContext()));
+                } else if (obj.command === 'getScreens') {
+                    // screen.getScreens of the shared catalog: every open browser is a screen.
+                    answer(agentGetScreens(adapter.apiServer.listScreens(), adapter.apiServer.listDashboardViews()));
+                } else if (obj.command === 'show' || obj.command === 'hide' || obj.command === 'ask') {
+                    // screen.show / screen.hide / screen.ask of the shared catalog, through browser_mod.
+                    const screenContext: ScreenContext = {
+                        screens: () => adapter.apiServer.listScreens(),
+                        views: () => adapter.apiServer.listDashboardViews(),
+                        hasEntity: (entityId: string) =>
+                            (adapter.apiServer.getHassStates() as { entity_id: string }[]).some(
+                                e => e.entity_id === entityId,
+                            ),
+                        send: (browserId: string, event: Record<string, unknown>) =>
+                            adapter.apiServer.sendScreenEvent(browserId, event),
+                        waitForAnswer: (askId: string, seconds: number, browserId: string) =>
+                            adapter.apiServer.waitForAnswer(askId, seconds, browserId),
+                        cancelAnswer: (askId: string) => adapter.apiServer.cancelAnswer(askId),
+                    };
+                    answer(
+                        obj.command === 'show'
+                            ? screenShow(obj.message, screenContext)
+                            : obj.command === 'hide'
+                              ? screenHide(obj.message, screenContext)
+                              : screenAsk(obj.message, screenContext),
+                    );
+                } else if (obj.command === 'browse') {
                     obj.callback &&
                         adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
                 } else if (obj.command === 'getStateUsages') {
@@ -323,6 +395,11 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                             adapter.sendTo(obj.from, obj.command, 'Internal error - Message null', obj.callback);
                         }
                     }
+                } else {
+                    // Rule 4 of the shared catalog of sendTo commands: answer every message that has a
+                    // callback, an unknown one included - without an answer the caller waits for its whole
+                    // timeout (ioBroker.assistant gives 5 s, other callers much more).
+                    answer(unknownCommand(obj.command));
                 }
             },
         }) as any,

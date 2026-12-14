@@ -6,6 +6,7 @@
 * [Video / live streams](#video--live-streams)
 * [Televisions](#televisions)
 * [Where a datapoint is used](#where-a-datapoint-is-used)
+* [For AI agents and scripts](#for-ai-agents-and-scripts)
 * [Trouble shooting](#trouble-shooting)
 
 ## Notifications
@@ -97,6 +98,46 @@ On top of that, every card that shows the entity is reported, as `Dashboard "Hom
 are in, and the entities of a `custom:auto-entities` card are resolved by its filter.
 
 Only running instances answer, so start the instance before you rely on the list.
+
+## For AI agents and scripts
+An AI agent in your ioBroker system (ioBroker.assistant, pi-agent, an MCP server) can ask the adapter what it can
+do, and build a dashboard for you. It cannot write a card from the ioBroker object IDs alone: a card needs the
+`entity_id` the adapter made for a device (`light.living_room_lamp`), and only the adapter knows those.
+
+Send `help` to the instance to get a description of everything below, in a form written for an agent:
+
+```js
+sendTo('lovelace.0', 'help', {}, answer => console.log(answer.help));
+```
+
+The commands:
+
+| Command | What it answers |
+| --- | --- |
+| `getEntities {search?, domain?, room?, function?, id?, attributes?, limit?, offset?}` | the entities with their `entity_id`, name, room, function, device class, unit and the ioBroker state behind each. `id` takes an ioBroker state ID and answers the entities built from it, so you can go from a datapoint to its card |
+| `getDashboards {}` | every dashboard with its views and how many cards each has |
+| `getDashboardConfig {dashboard?}` | the stored configuration of a dashboard, the main one without a name |
+| `setDashboardConfig {dashboard?, config}` | stores a configuration and shows it in every open browser. It answers `unknownEntities`: the `entity_id`s of the configuration the adapter does not serve, so an agent that invented one notices |
+| `getCardTypes {}` | the custom cards installed in this instance, with the `custom:...` type a card has to use |
+
+`setDashboardConfig` replaces the whole configuration of a dashboard, so an agent should read it with
+`getDashboardConfig` first and keep it - that is the only way back. The adapter tells the agent as much in its
+`help` text, but the dashboard is yours: ask for the old configuration before you let an agent change it.
+
+### Every open browser is a screen
+An agent can also show something on an open browser and ask a question there, through browser_mod - the same thing
+the `instances.<browser>.toast` / `.popup` / `.path` states do, but as a command with an answer:
+
+| Command | What it does |
+| --- | --- |
+| `getScreens {}` | the open browsers with their name (the one of their ioBroker object), their room, what they can show and the views they can be sent to |
+| `show {screen?, room?, kind, ..., seconds?, title?}` | `text` a notification, `view` goes to a view, `image` / `url` / `camera` a popup with a picture, a web page or the live picture of a camera entity of this instance. Without `screen` and `room` every open browser |
+| `hide {screen?}` | closes the popup again |
+| `ask {text, answers, screen?, timeoutSec?}` | a question with a button per answer, and waits for the tap: `{answer, index}` or `{timeout: true}` |
+
+These are the commands `screen.getScreens`, `screen.show`, `screen.hide` and `screen.ask` of the shared catalog of
+sendTo commands, so ioBroker.assistant can do "show the front door camera on the kitchen tablet" with this adapter
+without knowing it. A browser is a screen only while it is open.
 
 ## Trouble shooting
 If you messed up the YAML code and see a blank page but still have the top menu, enable edit mode (if not already enabled) from the menu and then open the menu again to access the "RAW Yaml Editor", where you see the complete YAML code and can clean it up.
