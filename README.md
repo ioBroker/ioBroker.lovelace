@@ -83,7 +83,7 @@ After that checkout modified version in `./build` folder. Then.
 	### **WORK IN PROGRESS**
     ### for next frontend update, update of auto entities card will be necessary!
 -->
-### **WORK IN PROGRESS**
+### 7.6.0 (2026-12-14)
 * (Garfonso/Claude) The settings warn when another instance already uses the configured port.
 * (ipod86) Web component cards: a component whose manifest has `size.autoHeight` (contract of `@iobroker/web-components`, ioBroker/web-components#8) gets `autoHeight = true`, and the card follows its natural height: it grows when a section is opened and shrinks back
 * (ipod86) Web component cards: the editor keeps a saved choice of a `selectSendTo` setting that the adapter does not list (e.g. from another instance) instead of showing an empty field
@@ -128,10 +128,6 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) Updated the type detector: a device that is assigned to a function enum as a whole now also detects its channels (a dimmer in the function "Light", for example), and consumption is read from the documented role `value.energy.consumed`.
 * (Garfonso/Claude) Updated Browser Mod to 3.3.0: the profile page shows again which browser-specific default dashboard Browser Mod manages.
 * (Garfonso/Claude) Templates can format dates: `now()` behaves like a datetime (`strftime`, `hour`, `timestamp()`), plus `as_datetime`, `today_at` and the `timestamp_*` filters.
-
-### 7.2.5 (2026-10-16)
-* (Garfonso/Claude) Editing the themes no longer loses the selected theme, and broken theme YAML cannot be saved any more.
-* (Garfonso/Claude) Custom cards are cached again, so a dashboard in the ioBroker app loads them without asking the server every time. (#755)
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
