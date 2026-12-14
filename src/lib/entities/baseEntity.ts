@@ -1,4 +1,4 @@
-import type { HassEntityAttributeBase, HassEntityBase } from 'home-assistant-js-websocket';
+import type { HassEntityStateAttributeBase, HassEntityStateBase } from 'home-assistant-js-websocket';
 import { getFriendlyName } from './friendly_name';
 import { getEntityId, getEntityType } from './entity_id';
 import { getEnumName, getSmartName, getObjectIcon } from './utils';
@@ -246,7 +246,7 @@ export class BaseEntity {
     /** when the state or attributes last changed. */
     last_updated: number = 0;
     /** attributes as the frontend expects them — an object, not an array. */
-    attributes: HassEntityAttributeBase & Record<string, unknown> = {};
+    attributes: HassEntityStateAttributeBase & Record<string, unknown> = {};
     /** ioBroker context information — internal bookkeeping not sent to the frontend. */
     context: {
         // --- Set by the constructor ---
@@ -549,7 +549,7 @@ export class BaseEntity {
     }
 
     /** Convert into the full entity representation expected by the HA frontend. */
-    getEntityRepresentationForFrontend(): HassEntityBase {
+    getEntityRepresentationForFrontend(): HassEntityStateBase {
         return {
             entity_id: this.entity_id,
             state: this.state,
