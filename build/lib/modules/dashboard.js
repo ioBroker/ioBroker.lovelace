@@ -101,12 +101,16 @@ class DashboardModule {
       }
       named.add(urlPath);
       if (this._dashboardConfigs[urlPath]) {
-        result.push({ name: dashboard.title || urlPath, config: this._dashboardConfigs[urlPath] });
+        result.push({
+          id: urlPath,
+          name: dashboard.title || urlPath,
+          config: this._dashboardConfigs[urlPath]
+        });
       }
     }
     for (const urlPath of Object.keys(this._dashboardConfigs)) {
       if (!named.has(urlPath)) {
-        result.push({ name: urlPath, config: this._dashboardConfigs[urlPath] });
+        result.push({ id: urlPath, name: urlPath, config: this._dashboardConfigs[urlPath] });
       }
     }
     return result;

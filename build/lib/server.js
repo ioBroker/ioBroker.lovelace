@@ -1793,6 +1793,109 @@ ${hideScript.join("\n")}
     return configs.concat(this._modules.dashboard.listConfigs());
   }
   /**
+   * Internal: every dashboard with its url_path, the main one (`lovelace`) first. The `url_path` is what
+   * the frontend and the `*DashboardConfig` messages address a dashboard with. Used by the agent API.
+   *
+   * @returns array of {id, name, main, config}
+   */
+  getDashboardList() {
+    const list = [
+      {
+        id: "lovelace",
+        name: this._modules.dashboard.mainDashboardName(),
+        main: true,
+        config: this._lovelaceConfig || { views: [] }
+      }
+    ];
+    for (const dashboard of this._modules.dashboard.listConfigs()) {
+      list.push({ id: dashboard.id, name: dashboard.name, main: false, config: dashboard.config });
+    }
+    return list;
+  }
+  /**
+   * Internal: every registered browser as a screen of the `screen` family of the shared catalog of sendTo
+   * commands, with the ioBroker room its device object is in.
+   *
+   * @returns array of {id, name, room?, online}
+   */
+  listScreens() {
+    return this._modules.browserMod.listScreens().map((screen) => {
+      const room = utils.findEnumForId(
+        Object.values(this._objectData.rooms),
+        `${this.adapter.namespace}.instances.${screen.id}`
+      );
+      const roomName = utils.getEnumName(room, this.lang);
+      return { ...screen, ...roomName ? { room: roomName } : {} };
+    });
+  }
+  /**
+   * Internal: every view of every dashboard with the path a browser navigates to, so a `screen.show` can
+   * name a view. A view without a path is addressed by its position, as the frontend does.
+   *
+   * @returns array of {name, path}
+   */
+  listDashboardViews() {
+    const views = [];
+    for (const dashboard of this.getDashboardList()) {
+      const config = dashboard.config || {};
+      const list = Array.isArray(config.views) ? config.views : [];
+      list.forEach((raw, index) => {
+        const view = raw || {};
+        const viewPath = typeof view.path === "string" && view.path ? view.path : String(index);
+        const title = typeof view.title === "string" && view.title ? view.title : viewPath;
+        views.push({
+          name: dashboard.main ? title : `${dashboard.name} / ${title}`,
+          path: `/${dashboard.id}/${viewPath}`
+        });
+      });
+    }
+    return views;
+  }
+  /**
+   * Internal: send a browser_mod command to one browser (a notification, a navigation, a popup).
+   *
+   * @param browserId - the browser to send to
+   * @param event - the browser_mod event
+   * @returns false when that browser is not connected
+   */
+  sendScreenEvent(browserId, event) {
+    return this._modules.browserMod.sendScreenEvent(browserId, event);
+  }
+  /**
+   * Internal: wait for the answer of a `screen.ask` question.
+   *
+   * @param askId - the id the buttons of the popup carry
+   * @param seconds - how long to wait
+   * @param browserId - the browser the question is shown on
+   * @returns the number of the answer that was tapped, or null when nobody tapped one in time
+   */
+  waitForAnswer(askId, seconds, browserId) {
+    return this._modules.browserMod.waitForAnswer(askId, seconds, browserId);
+  }
+  /**
+   * Internal: stop waiting for the answer of a question whose popup never arrived.
+   *
+   * @param askId - the id of the question
+   */
+  cancelAnswer(askId) {
+    this._modules.browserMod.cancelAnswer(askId);
+  }
+  /**
+   * Internal: store the configuration of a dashboard, as the frontend does when the user saves it, and
+   * tell every open browser about it. Used by the `setDashboardConfig` message of the agent API.
+   *
+   * @param config - the whole dashboard configuration (`{views: [...]}`)
+   * @param urlPath - the url_path of the dashboard, `lovelace` / undefined for the main one
+   */
+  async setDashboardConfig(config, urlPath) {
+    await this._setLayoutConfig(config, urlPath);
+    if (urlPath && urlPath !== "lovelace") {
+      this._sendUpdate("lovelace_updated");
+    } else {
+      this._lovelaceConfig = config;
+    }
+  }
+  /**
    * Internal: the entity_ids a card lists by filter instead of by name (`custom:auto-entities`), so a
    * usage can be reported for them as well.
    *
