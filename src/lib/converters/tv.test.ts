@@ -234,6 +234,34 @@ describe('converters/tv', function () {
         });
     });
 
+    describe('own states for rewind and fast forward', function () {
+        const states = [
+            ...BASE_STATES,
+            { id: `${DEVICE_ID}.rewind`, name: 'REWIND' },
+            { id: `${DEVICE_ID}.forward`, name: 'FORWARD' },
+        ];
+
+        it('makes them buttons', function () {
+            entityData.adapter.config = { tvKeyButtons: 'none' };
+            const entities = TvConverter.convertEntities(makeParameters(states));
+            expect(entities.map(entity => entity.entity_id)).to.deep.equal([
+                'media_player.Living_room_TV',
+                'button.Living_room_TV_rewind',
+                'button.Living_room_TV_fast_forward',
+            ]);
+            expect(entities[2].attributes.friendly_name).to.equal('Living room TV Fast forward');
+            expect(entities[2].context.COMMANDS[0].setId).to.equal(`${DEVICE_ID}.forward`);
+        });
+
+        it('replace the key buttons with the same entity_id', function () {
+            entityData.adapter.config = { tvKeyButtons: 'all' };
+            const ids = TvConverter.convertEntities(makeParameters(states)).map(entity => entity.entity_id);
+            expect(new Set(ids).size).to.equal(ids.length);
+            // the TV itself and one button per key of the fixed list
+            expect(ids).to.have.lengthOf(33);
+        });
+    });
+
     describe('keysToCreate', function () {
         const supported = [
             { key: 'UP', label: 'Up' },

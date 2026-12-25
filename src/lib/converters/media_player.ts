@@ -1,6 +1,7 @@
 import { Types } from '@iobroker/type-detector';
 import Converter, { type ConverterParameters, type ioBrokerEntity } from './converter';
 import { MediaPlayerEntity } from '../entities/mediaPlayerEntity';
+import { mediaButtons } from '../entities/mediaButtonEntity';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const adapterData = require('../../../lib/dataSingleton') as {
@@ -11,7 +12,9 @@ const adapterData = require('../../../lib/dataSingleton') as {
 export class MediaPlayerConverter extends Converter {
     /** @inheritdoc */
     static convertEntities(params: ConverterParameters): ioBrokerEntity[] {
-        return [new MediaPlayerEntity(params)];
+        const player = new MediaPlayerEntity(params);
+        const name = (player.attributes.friendly_name as string) || params.friendlyName || params.id;
+        return [player, ...mediaButtons(params, name)];
     }
 }
 

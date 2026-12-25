@@ -65,4 +65,36 @@ describe('converters/media_player', function () {
             expect(hp('', null)).to.equal('idle');
         });
     });
+
+    describe('states of type-detector 6.4', function () {
+        it('switches the player with POWER', function () {
+            const params = makeParameters([
+                { id: STATE_ID, name: 'STATE' },
+                { id: `${DEVICE_ID}.power`, name: 'POWER' },
+            ]);
+            const [player] = MediaPlayerConverter.convertEntities(params);
+            const services = player.context.COMMANDS.map(command => command.service);
+            expect(services).to.include.members(['turn_on', 'turn_off', 'toggle']);
+        });
+
+        it('offers REWIND and FORWARD as buttons', function () {
+            const params = makeParameters([
+                { id: STATE_ID, name: 'STATE' },
+                { id: `${DEVICE_ID}.rewind`, name: 'REWIND' },
+                { id: `${DEVICE_ID}.forward`, name: 'FORWARD' },
+            ]);
+            const entities = MediaPlayerConverter.convertEntities(params);
+            expect(entities).to.have.lengthOf(3);
+            const base = entities[0].entity_id.split('.')[1];
+            expect(entities[1].entity_id).to.equal(`button.${base}_rewind`);
+            expect(entities[2].entity_id).to.equal(`button.${base}_fast_forward`);
+            expect(entities[2].context.COMMANDS[0].setId).to.equal(`${DEVICE_ID}.forward`);
+        });
+
+        it('stays one entity without them', function () {
+            expect(
+                MediaPlayerConverter.convertEntities(makeParameters([{ id: STATE_ID, name: 'STATE' }])),
+            ).to.have.lengthOf(1);
+        });
+    });
 });

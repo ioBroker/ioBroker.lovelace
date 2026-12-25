@@ -1,6 +1,7 @@
 import { TV_APPS, TV_INPUTS, TV_KEYS } from '@iobroker/type-detector';
 import { BaseEntity, type EntityCommand, type ServiceCallData } from './baseEntity';
 import { MediaPlayerEntity } from './mediaPlayerEntity';
+import { SelectEntity, optionsOfState } from './selectEntity';
 import { normalizeStates } from '../statesMap';
 import type { ConverterParameters } from '../converters/converter';
 
@@ -91,41 +92,6 @@ function iconOfKey(key: string): string {
 function writeValue(value: ioBroker.StateValue): EntityCommand['parseCommand'] {
     return (_entity, command, _data, user) =>
         adapterData.adapter.setForeignStateAsync(command.setId!, value, false, { user });
-}
-
-/**
- * The value / text pairs of a state that holds one of a fixed set of values (`INPUT`, `APP`), so the
- * frontend can show the texts while ioBroker gets the values.
- *
- * @param obj - the ioBroker object of the state
- * @param fallback - the fixed list of the type-detector, used when the object has no `common.states`
- */
-function optionsOfState(
-    obj: ioBroker.Object | undefined,
-    fallback: Record<string, string>,
-): { labels: string[]; label2value: Record<string, string>; value2label: Record<string, string> } {
-    const common = (obj?.common ?? {}) as Record<string, unknown>;
-    const states = normalizeStates(common.states);
-    const value2label: Record<string, string> = {};
-    if (Array.isArray(states)) {
-        for (const value of states) {
-            value2label[String(value)] = fallback[String(value)] || String(value);
-        }
-    } else if (states) {
-        for (const value of Object.keys(states)) {
-            value2label[value] = String(states[value] ?? fallback[value] ?? value);
-        }
-    } else {
-        // no list in the object: the device accepts the values of the type-detector
-        for (const value of Object.keys(fallback)) {
-            value2label[value] = fallback[value];
-        }
-    }
-    const label2value: Record<string, string> = {};
-    for (const [value, label] of Object.entries(value2label)) {
-        label2value[label] = value;
-    }
-    return { labels: Object.values(value2label), label2value, value2label };
 }
 
 /**
@@ -280,7 +246,7 @@ export class TvKeyEntity extends BaseEntity {
 /**
  * TvAppEntity - the app of a TV as a `select` entity, so it can be started from the frontend.
  */
-export class TvAppEntity extends BaseEntity {
+export class TvAppEntity extends SelectEntity {
     /**
      * @param params - converter parameters of the TV
      * @param appId - the ioBroker state id of `media.app`
@@ -288,33 +254,6 @@ export class TvAppEntity extends BaseEntity {
      * @param entityId - the entity_id to use, e.g. `select.living_room_tv_app`
      */
     constructor(params: ConverterParameters, appId: string, name: string, entityId: string) {
-        super(name, params.room, params.func, params.objects[params.id], 'select', entityId);
-        const { labels, label2value, value2label } = optionsOfState(params.objects[appId], TV_APPS);
-        this.attributes.icon = 'mdi:apps';
-        this.attributes.options = labels;
-        this.context.STATE.getId = appId;
-        this.context.STATE.setId = appId;
-        this.context.STATE.getParser = (entity, _attribute, state): void => {
-            const value = state?.val;
-            entity.state =
-                value === null || value === undefined ? 'unknown' : value2label[String(value)] || String(value);
-        };
-        this.context.COMMANDS = [
-            {
-                service: 'select_option',
-                setId: appId,
-                parseCommand: (_entity, command, data: ServiceCallData, user) => {
-                    const asked = data.service_data.option;
-                    const wanted = typeof asked === 'string' ? asked : '';
-                    return adapterData.adapter.setForeignStateAsync(
-                        command.setId!,
-                        label2value[wanted] ?? wanted,
-                        false,
-                        { user },
-                    );
-                },
-            },
-        ];
-        this.addID2entity(appId);
+        super(params, { setId: appId, name, entityId, icon: 'mdi:apps', fallback: TV_APPS });
     }
 }
