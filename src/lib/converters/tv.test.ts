@@ -86,6 +86,15 @@ describe('converters/tv', function () {
         expect(((tv.attributes.supported_features as number) & 384) === 384).to.be.true;
     });
 
+    it('is on after switching off and on again without a play state', function () {
+        const [tv] = TvConverter.convertEntities(makeParameters(BASE_STATES));
+        const power = tv.context.ATTRIBUTES.find(a => a.attribute === 'power')!;
+        power.getParser!(tv, power, { val: false } as ioBroker.State);
+        expect(tv.state).to.equal('off');
+        power.getParser!(tv, power, { val: true } as ioBroker.State);
+        expect(tv.state).to.equal('on');
+    });
+
     it('uses the volume buttons of the device instead of stepping the level', function () {
         const entities = TvConverter.convertEntities(
             makeParameters([

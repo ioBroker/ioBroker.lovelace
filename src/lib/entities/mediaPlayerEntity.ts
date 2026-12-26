@@ -91,6 +91,10 @@ export class MediaPlayerEntity extends BaseEntity {
         let playPauseCommand: EntityCommand | undefined;
         let stopCommand: EntityCommand | undefined;
 
+        // STATE and POWER both decide about entity.state and arrive in any order, so remember both
+        let playState: 'playing' | 'paused' | 'idle' | undefined;
+        let isOff = false;
+
         let state = controls.states.find(s => s.id && s.name === 'STATE');
         if (state?.id) {
             this.context.STATE.setId = state.id;
@@ -98,12 +102,15 @@ export class MediaPlayerEntity extends BaseEntity {
             this.context.STATE.getParser = (ent, _attrName, st): void => {
                 const s = st ?? ({ val: null } as ioBroker.State);
                 if (s.val === true || s.val === 1 || s.val === 'play') {
-                    ent.state = 'playing';
+                    playState = 'playing';
                 } else if (s.val === false || s.val === 0 || s.val === 'pause') {
-                    ent.state = 'paused';
+                    playState = 'paused';
                 } else if (s.val === 'stop' || s.val === 2) {
-                    ent.state = 'idle';
+                    playState = 'idle';
+                } else {
+                    return;
                 }
+                ent.state = isOff ? 'off' : playState;
             };
             this.context.STATE.historyParser = (_id, val) => {
                 if (val === true || val === 1 || val === 'play') {
@@ -479,12 +486,17 @@ export class MediaPlayerEntity extends BaseEntity {
                 attribute: 'power',
                 getId: powerId,
                 getParser: (ent, _attr, st): void => {
-                    const s = st ?? ({ val: null } as ioBroker.State);
-                    if (s.val) {
-                        ent.attributes.power = 'on';
-                    } else {
+                    const val = st?.val ?? null;
+                    isOff = val !== null && !val;
+                    if (isOff) {
                         ent.attributes.power = 'off';
                         ent.state = 'off';
+                    } else if (val !== null) {
+                        ent.attributes.power = 'on';
+                        if (ent.state === 'off' || ent.state === 'unknown') {
+                            // a TV without a play state is just on
+                            ent.state = playState ?? 'on';
+                        }
                     }
                 },
             });

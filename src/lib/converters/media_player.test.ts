@@ -77,6 +77,55 @@ describe('converters/media_player', function () {
             expect(services).to.include.members(['turn_on', 'turn_off', 'toggle']);
         });
 
+        describe('entity.state follows POWER', function () {
+            /** A player with STATE and POWER, and functions to pass a value to the parser of each */
+            function makePlayer(): {
+                player: ReturnType<typeof MediaPlayerConverter.convertEntities>[number];
+                setState: (val: ioBroker.StateValue) => void;
+                setPower: (val: ioBroker.StateValue) => void;
+            } {
+                const [player] = MediaPlayerConverter.convertEntities(
+                    makeParameters([
+                        { id: STATE_ID, name: 'STATE' },
+                        { id: `${DEVICE_ID}.power`, name: 'POWER' },
+                    ]),
+                );
+                const power = player.context.ATTRIBUTES.find(a => a.attribute === 'power')!;
+                return {
+                    player,
+                    setState: val => player.context.STATE.getParser!(player, 'state', { val } as ioBroker.State),
+                    setPower: val => power.getParser!(player, power, { val } as ioBroker.State),
+                };
+            }
+
+            it('returns to the play state after switching on', function () {
+                const { player, setState, setPower } = makePlayer();
+                setState(true);
+                setPower(false);
+                expect(player.state).to.equal('off');
+                expect(player.attributes.power).to.equal('off');
+                setPower(true);
+                expect(player.state).to.equal('playing');
+                expect(player.attributes.power).to.equal('on');
+            });
+
+            it('stays off if the play state changes while the player is off', function () {
+                const { player, setState, setPower } = makePlayer();
+                setPower(false);
+                setState(false);
+                expect(player.state).to.equal('off');
+                setPower(true);
+                expect(player.state).to.equal('paused');
+            });
+
+            it('does not switch a running player off if POWER has no value', function () {
+                const { player, setState, setPower } = makePlayer();
+                setState(true);
+                setPower(null);
+                expect(player.state).to.equal('playing');
+            });
+        });
+
         it('offers REWIND and FORWARD as buttons', function () {
             const params = makeParameters([
                 { id: STATE_ID, name: 'STATE' },
