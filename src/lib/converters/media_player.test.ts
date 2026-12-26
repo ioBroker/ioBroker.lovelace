@@ -65,4 +65,85 @@ describe('converters/media_player', function () {
             expect(hp('', null)).to.equal('idle');
         });
     });
+
+    describe('states of type-detector 6.4', function () {
+        it('switches the player with POWER', function () {
+            const params = makeParameters([
+                { id: STATE_ID, name: 'STATE' },
+                { id: `${DEVICE_ID}.power`, name: 'POWER' },
+            ]);
+            const [player] = MediaPlayerConverter.convertEntities(params);
+            const services = player.context.COMMANDS.map(command => command.service);
+            expect(services).to.include.members(['turn_on', 'turn_off', 'toggle']);
+        });
+
+        describe('entity.state follows POWER', function () {
+            /** A player with STATE and POWER, and functions to pass a value to the parser of each */
+            function makePlayer(): {
+                player: ReturnType<typeof MediaPlayerConverter.convertEntities>[number];
+                setState: (val: ioBroker.StateValue) => void;
+                setPower: (val: ioBroker.StateValue) => void;
+            } {
+                const [player] = MediaPlayerConverter.convertEntities(
+                    makeParameters([
+                        { id: STATE_ID, name: 'STATE' },
+                        { id: `${DEVICE_ID}.power`, name: 'POWER' },
+                    ]),
+                );
+                const power = player.context.ATTRIBUTES.find(a => a.attribute === 'power')!;
+                return {
+                    player,
+                    setState: val => player.context.STATE.getParser!(player, 'state', { val } as ioBroker.State),
+                    setPower: val => power.getParser!(player, power, { val } as ioBroker.State),
+                };
+            }
+
+            it('returns to the play state after switching on', function () {
+                const { player, setState, setPower } = makePlayer();
+                setState(true);
+                setPower(false);
+                expect(player.state).to.equal('off');
+                expect(player.attributes.power).to.equal('off');
+                setPower(true);
+                expect(player.state).to.equal('playing');
+                expect(player.attributes.power).to.equal('on');
+            });
+
+            it('stays off if the play state changes while the player is off', function () {
+                const { player, setState, setPower } = makePlayer();
+                setPower(false);
+                setState(false);
+                expect(player.state).to.equal('off');
+                setPower(true);
+                expect(player.state).to.equal('paused');
+            });
+
+            it('does not switch a running player off if POWER has no value', function () {
+                const { player, setState, setPower } = makePlayer();
+                setState(true);
+                setPower(null);
+                expect(player.state).to.equal('playing');
+            });
+        });
+
+        it('offers REWIND and FORWARD as buttons', function () {
+            const params = makeParameters([
+                { id: STATE_ID, name: 'STATE' },
+                { id: `${DEVICE_ID}.rewind`, name: 'REWIND' },
+                { id: `${DEVICE_ID}.forward`, name: 'FORWARD' },
+            ]);
+            const entities = MediaPlayerConverter.convertEntities(params);
+            expect(entities).to.have.lengthOf(3);
+            const base = entities[0].entity_id.split('.')[1];
+            expect(entities[1].entity_id).to.equal(`button.${base}_rewind`);
+            expect(entities[2].entity_id).to.equal(`button.${base}_fast_forward`);
+            expect(entities[2].context.COMMANDS[0].setId).to.equal(`${DEVICE_ID}.forward`);
+        });
+
+        it('stays one entity without them', function () {
+            expect(
+                MediaPlayerConverter.convertEntities(makeParameters([{ id: STATE_ID, name: 'STATE' }])),
+            ).to.have.lengthOf(1);
+        });
+    });
 });

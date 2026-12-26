@@ -2,7 +2,7 @@ import { Types } from '@iobroker/type-detector';
 import Converter, { type ConverterParameters, type ioBrokerEntity } from './converter';
 import { SwitchEntity } from '../entities/switchEntity';
 import { TvAppEntity, TvEntity, TvKeyEntity, keysOfTv } from '../entities/tvEntity';
-import { getEntityId } from '../entities/entity_id';
+import { mediaButtons, playerBaseName } from '../entities/mediaButtonEntity';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const adapterData = require('../../../lib/dataSingleton') as {
@@ -55,18 +55,6 @@ export function keysToCreate(
 }
 
 /**
- * The local part of the entity_id the extra entities of a TV are built from, e.g. `living_room_tv`
- *
- * @param params - converter parameters
- */
-function tvBaseName(params: ConverterParameters): string {
-    return (
-        params.forcedEntityId ||
-        getEntityId('media_player', null, params.objects?.[params.id], params.room?._id, params.func?._id)
-    ).split('.')[1];
-}
-
-/**
  * The entity_id part of a key, e.g. `CHANNEL_UP` -> `channel_up`
  *
  * @param key - the key of the remote control
@@ -89,7 +77,7 @@ export class TvConverter extends Converter {
         const { controls, objects, friendlyName } = params;
         const tv = new TvEntity(params);
         const entities: ioBrokerEntity[] = [tv];
-        const baseName = tvBaseName(params);
+        const baseName = playerBaseName(params);
         // the name the user sees for the TV: the entity built it from the object, the room and the
         // function, so it reads better than the local part of the entity_id
         const name = (tv.attributes.friendly_name as string) || friendlyName || baseName;
@@ -116,6 +104,13 @@ export class TvConverter extends Converter {
             );
         }
 
+        // buttons for rewind and fast forward, if the TV has states of its own for them. With the key
+        // buttons of the remote set to "all" there is one for the key as well; its entity_id is the same,
+        // so the key is left out.
+        const buttons = mediaButtons(params, name);
+        entities.push(...buttons);
+        const taken = new Set(buttons.map(button => button.entity_id));
+
         // the keys of the remote control, as far as the instance setting wants them
         const key = controls.states.find(s => s.id && s.name === 'KEY');
         if (key?.id) {
@@ -124,15 +119,10 @@ export class TvConverter extends Converter {
                 | undefined;
             const keys = keysToCreate(setting ?? 'navigation', keysOfTv(objects[key.id]));
             for (const entry of keys) {
-                entities.push(
-                    new TvKeyEntity(
-                        params,
-                        key.id,
-                        entry.key,
-                        `${name} ${entry.label}`,
-                        `button.${baseName}_${keySuffix(entry.key)}`,
-                    ),
-                );
+                const entityId = `button.${baseName}_${keySuffix(entry.key)}`;
+                if (!taken.has(entityId)) {
+                    entities.push(new TvKeyEntity(params, key.id, entry.key, `${name} ${entry.label}`, entityId));
+                }
             }
         }
 
