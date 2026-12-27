@@ -361,6 +361,48 @@ describe('modules/entityRegistry', function () {
         });
     });
 
+    describe('config/entity_registry/update rename', function () {
+        it('reserves the new id under the key of this entity alone', function () {
+            // two key buttons of one TV: same device object, same state to write to
+            const up = makeEntity({
+                entity_id: 'button.tv_up',
+                context: { id: 'a.0.tv', registryId: 'a.0.tv.key?UP', STATE: { getId: null } },
+                unregister: () => {},
+            });
+            const down = makeEntity({
+                entity_id: 'button.tv_down',
+                context: { id: 'a.0.tv', registryId: 'a.0.tv.key?DOWN', STATE: { getId: null } },
+                unregister: () => {},
+            });
+            const entityData = {
+                entities: [up, down],
+                entityId2Entity: { 'button.tv_up': up, 'button.tv_down': down },
+            };
+            const registry = new EntityRegistry({
+                adapter: makeAdapter(),
+                entityData,
+                sendResponse: () => {},
+                sendUpdate: () => {},
+                renameEntityIdInConfigs: () => {},
+            });
+            registry.reserveEntityId('button.a.0.tv.key?UP', 'button.tv_up');
+            registry.reserveEntityId('button.a.0.tv.key?DOWN', 'button.tv_down');
+
+            registry.processMessage(
+                {},
+                {
+                    type: 'config/entity_registry/update',
+                    entity_id: 'button.tv_up',
+                    new_entity_id: 'button.louder',
+                    id: 1,
+                },
+            );
+
+            expect(registry.getReservedEntityId('button.a.0.tv.key?UP')).to.equal('button.louder');
+            expect(registry.getReservedEntityId('button.a.0.tv.key?DOWN')).to.equal('button.tv_down');
+        });
+    });
+
     describe('config/entity_registry/update options (favorite_colors)', function () {
         it('nests options under options_domain and returns them in entity_entry', function () {
             const responses: { data: unknown }[] = [];
@@ -490,6 +532,34 @@ describe('modules/entityRegistry', function () {
 
             expect(registry._iobIdToEntityId).to.deep.equal({ 'light.adapter.0.alive': 'light.alive' });
             expect(Object.keys(registry._entries)).to.deep.equal(['light.alive']);
+        });
+
+        it('looks up the state of a key that names one of several entities of that state', async function () {
+            // the key buttons of a TV all write to one state: `<state id>?<key>`
+            const asked: string[] = [];
+            const adapter = {
+                log: { debug: () => {}, warn: () => {} },
+                getObjectAsync: () => Promise.resolve({ native: {} }),
+                setObject: async () => {},
+                getForeignObjectAsync: (id: string) => {
+                    asked.push(id);
+                    return Promise.resolve(id.includes('gone') ? null : { _id: id });
+                },
+            } as unknown as ioBroker.Adapter;
+            const registry = makeRegistry({ adapter }) as Record<string, any>;
+            registry._iobIdToEntityId = {
+                'button.adapter.0.tv.key?UP': 'button.tv_up',
+                'button.adapter.0.tv.key?DOWN': 'button.tv_down',
+                'button.adapter.0.gone.key?UP': 'button.gone_up',
+            };
+
+            await registry.cleanupStaleRegistry();
+
+            expect(registry._iobIdToEntityId).to.deep.equal({
+                'button.adapter.0.tv.key?UP': 'button.tv_up',
+                'button.adapter.0.tv.key?DOWN': 'button.tv_down',
+            });
+            expect(asked).to.deep.equal(['adapter.0.tv.key', 'adapter.0.gone.key']);
         });
 
         it('keeps everything on a transient DB error (getForeignObject throws)', async function () {

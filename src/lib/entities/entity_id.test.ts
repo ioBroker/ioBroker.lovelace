@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { getEntityId, getEntityType } from './entity_id';
+import { getEntityId, getEntityType, getIobIdOfRegistryKey, getRegistryKey } from './entity_id';
 
 describe('entities/entity_id', function () {
     describe('getEntityId', function () {
@@ -87,6 +87,46 @@ describe('entities/entity_id', function () {
         it('ignores predefined id without dot and returns original entityType', function () {
             const obj = { common: { name: 'ignored' }, _id: 'ignored' } as ioBroker.Object;
             expect(getEntityType('switch', 'no_dot', obj)).to.equal('switch');
+        });
+    });
+
+    describe('getRegistryKey', function () {
+        it('names the state the entity reads', function () {
+            const entity = { entity_id: 'light.lamp', context: { id: 'a.0.lamp', STATE: { getId: 'a.0.lamp.on' } } };
+            expect(getRegistryKey(entity)).to.equal('light.a.0.lamp.on');
+        });
+
+        it('falls back to the object of the entity when there is no state to read, even an empty one', function () {
+            expect(
+                getRegistryKey({ entity_id: 'button.x', context: { id: 'a.0.dev', STATE: { getId: null } } }),
+            ).to.equal('button.a.0.dev');
+            expect(
+                getRegistryKey({ entity_id: 'binary_sensor.x', context: { id: 'a.0.dev', STATE: { getId: '' } } }),
+            ).to.equal('binary_sensor.a.0.dev');
+        });
+
+        it('prefers the registry id an entity sets for itself', function () {
+            const context = { id: 'a.0.tv', registryId: 'a.0.tv.key?UP', STATE: { getId: null } };
+            expect(getRegistryKey({ entity_id: 'button.tv_up', context })).to.equal('button.a.0.tv.key?UP');
+        });
+
+        it('takes the domain from another entity_id when asked to', function () {
+            const entity = { entity_id: 'switch.old', context: { id: 'a.0.dev', STATE: { getId: 'a.0.dev.on' } } };
+            expect(getRegistryKey(entity, 'light.new')).to.equal('light.a.0.dev.on');
+        });
+    });
+
+    describe('getIobIdOfRegistryKey', function () {
+        it('returns the id behind the domain', function () {
+            expect(getIobIdOfRegistryKey('light.a.0.lamp.on')).to.equal('a.0.lamp.on');
+        });
+
+        it('leaves out what tells apart the entities of one state', function () {
+            expect(getIobIdOfRegistryKey('button.a.0.tv.key?CHANNEL_UP')).to.equal('a.0.tv.key');
+        });
+
+        it('returns undefined for a key without an id', function () {
+            expect(getIobIdOfRegistryKey('nodot')).to.be.undefined;
         });
     });
 

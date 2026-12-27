@@ -262,6 +262,11 @@ export class BaseEntity {
 
         // --- Set by converters or _processEntities() ---
         iobType?: string;
+        /**
+         * What the entity is known by in the registry of reserved entity_ids, for an entity that has
+         * neither a state it reads nor an ioBroker object to itself (see `getRegistryKey`).
+         */
+        registryId?: string;
         STATE: EntityState;
         COMMANDS: EntityCommand[];
         ATTRIBUTES: EntityAttribute[];

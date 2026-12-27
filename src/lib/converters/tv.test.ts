@@ -213,6 +213,34 @@ describe('converters/tv', function () {
             expect(convertWithKeys('none').filter(e => e.entity_id.startsWith('button.'))).to.be.empty;
         });
 
+        it('keeps every key button after a restart', function () {
+            // The keys are write-only and built from one device object, they even write to the same
+            // state. Without an id of their own they shared one registry key: after a restart every
+            // key got the entity_id reserved for the last one, and all but the first were dropped.
+            entityData.adapter.config = { tvKeyButtons: 'navigation' };
+            const store = new Map<string, string>();
+            const firstRun: string[] = [];
+            for (const idsOfRun of [firstRun, [] as string[]]) {
+                const params = makeParameters(BASE_STATES, { [keyId]: makeObj(keyId, 'string', keyStates) });
+                params.entityRegistry = {
+                    getReservedEntityId: key => store.get(key),
+                    reserveEntityId: (key, entityId) => void store.set(key, entityId),
+                };
+                TvConverter.convert(params);
+                idsOfRun.push(...params.existingEntities.map(e => e.entity_id));
+                if (idsOfRun !== firstRun) {
+                    expect(idsOfRun).to.deep.equal(firstRun);
+                }
+            }
+            expect(firstRun.filter(id => id.startsWith('button.'))).to.deep.equal([
+                'button.Living_room_TV_up',
+                'button.Living_room_TV_down',
+                'button.Living_room_TV_home',
+            ]);
+            // the key of the registry names the state and the key of the remote
+            expect(store.get(`button.${keyId}?UP`)).to.equal('button.Living_room_TV_up');
+        });
+
         it('plays and pauses through the keys when the TV has no play state', function () {
             const tv = convertWithKeys('none')[0];
             const play = tv.context.COMMANDS.find(c => c.service === 'media_play')!;

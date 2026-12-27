@@ -1,4 +1,5 @@
 import type { BaseEntity } from '../entities/baseEntity';
+import { getIobIdOfRegistryKey, getRegistryKey } from '../entities/entity_id';
 import { STORAGE_PREFIX } from './storage';
 
 type SendResponseFn = (ws: unknown, id: unknown, result: unknown) => void;
@@ -393,9 +394,8 @@ class EntityRegistry {
                         continue;
                     }
                     // Update reservation index so the new entity_id is restored on next start.
-                    const stableIobId = entity.context.STATE?.getId ?? entity.context.id;
-                    const oldKey = `${oldEntityId.split('.')[0]}.${stableIobId}`;
-                    const newKey = `${newEntityId.split('.')[0]}.${stableIobId}`;
+                    const oldKey = getRegistryKey(entity);
+                    const newKey = getRegistryKey(entity, newEntityId);
                     delete this._iobIdToEntityId[oldKey];
                     this._iobIdToEntityId[newKey] = newEntityId;
                     // Rekey _entries under the new HA entity_id so future lookups work.
@@ -578,12 +578,8 @@ class EntityRegistry {
         // Reservations: key format `${entityType}.${stableIobId}`.
         const staleReservations: string[] = [];
         for (const key of Object.keys(this._iobIdToEntityId)) {
-            const dotIdx = key.indexOf('.');
-            if (dotIdx < 0) {
-                staleReservations.push(key);
-                continue;
-            }
-            if ((await objectExists(key.substring(dotIdx + 1))) === false) {
+            const iobId = getIobIdOfRegistryKey(key);
+            if (iobId === undefined || (await objectExists(iobId)) === false) {
                 staleReservations.push(key);
             }
         }

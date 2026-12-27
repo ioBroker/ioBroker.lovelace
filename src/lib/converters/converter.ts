@@ -9,7 +9,7 @@ import {
     generateBatterySensor,
 } from './indicators';
 import type { BaseEntity } from '../entities/baseEntity';
-import { getEntityId } from '../entities/entity_id';
+import { getEntityId, getRegistryKey } from '../entities/entity_id';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const entityData: { autoEntityIdFormat?: string } = require('../../../lib/dataSingleton');
 
@@ -192,9 +192,8 @@ export class Converter {
             }
         }
 
-        // Step 1: restore any previously reserved entity_ids by composite key.
-        // Composite key = `${entityType}.${STATE.getId || context.id || entity.entity_id}`. Stable
-        // across restarts, and unique per entity (see _registryKey) - so a reserved entity colliding
+        // Step 1: restore any previously reserved entity_ids by composite key (see getRegistryKey).
+        // It is stable across restarts, and unique per entity - so a reserved entity colliding
         // with something else in step 4 should never happen. Track which entities got a reservation
         // restored, so step 4 can flag it loudly if one does collide anyway (registry corruption).
         const hadReservation = new Set<BaseEntity>();
@@ -298,25 +297,13 @@ export class Converter {
     }
 
     /**
-     * Build the registry composite key for an entity:
-     * `${entityType}.${STATE.getId || context.id || entity.entity_id}`.
-     * Works before or after the context.id rewrite step.
-     *
-     * Deliberately uses `||`, not `??`: a type without its own readable state (e.g.
-     * `buttonSensor`, which has no ACTUAL/ON_ACTUAL) leaves `STATE.getId` as `''` (see
-     * BinarySensorEntity's constructor), not `null`/`undefined` - `??` would treat that empty
-     * string as "present" and skip the `context.id` fallback. Every such entity would then
-     * collapse onto the SAME key (`"binary_sensor."`), so they'd overwrite each other's
-     * reservation and each subsequent collision would resolve against whichever entity_id the
-     * previous one just wrote - producing an ever-growing chain of concatenated device names,
-     * all within a single run (no restart or persisted state required to reproduce it).
+     * The registry key of an entity, see {@link getRegistryKey}. Works before or after the
+     * context.id rewrite step.
      *
      * @param entity - entity to derive the key for
      */
     static _registryKey(entity: BaseEntity): string {
-        const type = entity.entity_id.split('.')[0];
-        const stableId = entity.context.STATE?.getId || entity.context.id || entity.entity_id;
-        return `${type}.${stableId}`;
+        return getRegistryKey(entity);
     }
 
     /**
