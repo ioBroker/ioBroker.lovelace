@@ -140,6 +140,29 @@ describe('converters/media_player', function () {
             expect(entities[2].context.COMMANDS[0].setId).to.equal(`${DEVICE_ID}.forward`);
         });
 
+        it('keeps both buttons after a restart', function () {
+            // write-only and built from one device object: without an id of their own the two buttons
+            // shared one key in the registry, and the second was dropped as a duplicate of the first
+            const store = new Map<string, string>();
+            const runs: string[][] = [];
+            for (let run = 0; run < 2; run++) {
+                const params = makeParameters([
+                    { id: STATE_ID, name: 'STATE' },
+                    { id: `${DEVICE_ID}.rewind`, name: 'REWIND' },
+                    { id: `${DEVICE_ID}.forward`, name: 'FORWARD' },
+                ]);
+                params.entityRegistry = {
+                    getReservedEntityId: key => store.get(key),
+                    reserveEntityId: (key, entityId) => void store.set(key, entityId),
+                };
+                MediaPlayerConverter.convert(params);
+                runs.push(params.existingEntities.map(e => e.entity_id));
+            }
+            expect(runs[1]).to.deep.equal(runs[0]);
+            expect(runs[1].filter(id => id.startsWith('button.'))).to.have.lengthOf(2);
+            expect(store.get(`button.${DEVICE_ID}.rewind`)).to.match(/^button\..*_rewind$/);
+        });
+
         it('stays one entity without them', function () {
             expect(
                 MediaPlayerConverter.convertEntities(makeParameters([{ id: STATE_ID, name: 'STATE' }])),

@@ -1,12 +1,6 @@
-import { BaseEntity } from './baseEntity';
+import { ButtonEntity } from './buttonEntity';
 import { getEntityId } from './entity_id';
 import type { ConverterParameters } from '../converters/converter';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const adapterData = require('../../../lib/dataSingleton') as {
-    adapter: ioBroker.Adapter;
-    log: ioBroker.Logger;
-};
 
 /** The buttons of a player that `media_player` has no service for */
 const MEDIA_BUTTONS = [
@@ -17,31 +11,7 @@ const MEDIA_BUTTONS = [
 /**
  * MediaButtonEntity - a button of a player or a TV (e.g. fast forward) as a `button` entity.
  */
-export class MediaButtonEntity extends BaseEntity {
-    /**
-     * @param params - converter parameters of the player
-     * @param stateId - the ioBroker state id of the button
-     * @param name - friendly name, e.g. `Living room player Rewind`
-     * @param entityId - the entity_id to use, e.g. `button.living_room_player_rewind`
-     * @param icon - the mdi icon
-     */
-    constructor(params: ConverterParameters, stateId: string, name: string, entityId: string, icon: string) {
-        super(name, params.room, params.func, params.objects[params.id], 'button', entityId);
-        // a button is write-only, so there is nothing to read
-        this.context.STATE.getId = null;
-        this.context.STATE.setId = stateId;
-        this.state = 'unknown';
-        this.attributes.icon = icon;
-        this.context.COMMANDS = [
-            {
-                service: 'press',
-                setId: stateId,
-                parseCommand: (_entity, command, _data, user) =>
-                    adapterData.adapter.setForeignStateAsync(command.setId!, true, false, { user }),
-            },
-        ];
-    }
-}
+export class MediaButtonEntity extends ButtonEntity {}
 
 /**
  * The local part of the entity_id the extra entities of a player are built from, e.g. `living_room_tv`
