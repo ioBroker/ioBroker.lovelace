@@ -85,6 +85,7 @@ After that checkout modified version in `./build` folder. Then.
 -->
 ### **WORK IN PROGRESS**
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`
+* (Garfonso/Claude) Motion and presence sensors that measure the brightness get an illuminance `sensor`
 * (@GermanBluefox) New device type `modeSelect` (roles `level.mode.custom` and `value.mode.custom`): a `select` with the modes of the device
 * (@GermanBluefox) Media players can be switched on and off if they have a state with the role `switch.power`; rewind and fast forward of media players and TVs are `button`s
 * (@GermanBluefox) A `media_player` no longer stays `off` after it was switched on

@@ -29,6 +29,8 @@ exports.runTests = function (suite) {
             '../testData/binary_sensor_motion_zigbee.json',
             '../testData/binary_sensor_motion_with_battery_warning.json',
             '../testData/binary_sensor_motion_with_id_clash.json',
+            //presence sensors
+            '../testData/binary_sensor_presence_radar.json',
             //fire alarm
             '../testData/binary_sensor_fireAlarm_Homematic.json',
         ];
@@ -39,6 +41,8 @@ exports.runTests = function (suite) {
             'adapter.0.binary_sensor.motions.zigbee',
             'adapter.0.binary_sensor.motions.WithBatteryWarning',
             'adapter.0.binary_sensor.motions.withIdClash',
+            //presence sensors
+            'adapter.0.binary_sensor.presence.radar',
             //fire alarm
             'adapter.0.binary_sensor.firealarms.homematic',
         ];
@@ -100,6 +104,49 @@ exports.runTests = function (suite) {
                     `${deviceId}.LOW_BAT`,
                     `${objects[deviceId].common.name} Battery warning`,
                     `${deviceId}.LOW_BAT`,
+                );
+            });
+        });
+
+        describe('brightness of motion and presence sensors', () => {
+            // The type-detector makes the brightness part of the motion / presence device (state SECOND),
+            // so it needs a sensor of its own next to the binary_sensor.
+            function expectIlluminance(deviceId) {
+                const illuminance = entities.find(e => e.context.id === `${deviceId}.illuminance`);
+                expect(illuminance).to.be.ok;
+                expect(illuminance.entity_id).to.match(/^sensor\..*_illuminance$/);
+                expect(illuminance).to.have.nested.property('attributes.device_class', 'illuminance');
+                expect(illuminance).to.have.nested.property('attributes.state_class', 'measurement');
+                expect(illuminance).to.have.nested.property('attributes.unit_of_measurement', 'lux');
+                // named after the device, and part of it
+                expect(illuminance).to.have.nested.property(
+                    'attributes.friendly_name',
+                    `${objects[deviceId].common.name} Illuminance`,
+                );
+                expect(illuminance.context.deviceId).to.equal(deviceId);
+                return illuminance;
+            }
+
+            it('creates an illuminance sensor for a motion sensor', async () => {
+                expectIlluminance('adapter.0.binary_sensor.motions.zigbee');
+            });
+
+            it('detects a presence sensor as occupancy, with an illuminance sensor', async () => {
+                const deviceId = 'adapter.0.binary_sensor.presence.radar';
+                const presence = tools.findMain(entities, deviceId);
+                expect(presence).to.have.nested.property('attributes.device_class', 'occupancy');
+                expectBinarySensor(presence, deviceId, objects[deviceId].common.name, `${deviceId}.presence`);
+                expectIlluminance(deviceId);
+            });
+
+            it('shows the brightness in the frontend', async () => {
+                const deviceId = 'adapter.0.binary_sensor.presence.radar';
+                const illuminance = expectIlluminance(deviceId);
+                await tools.validateStateChange(
+                    harness,
+                    illuminance.entity_id,
+                    async () => await harness.states.setStateAsync(`${deviceId}.illuminance`, 321, true),
+                    e => expect(String(e.state)).to.equal('321'),
                 );
             });
         });

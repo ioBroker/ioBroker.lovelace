@@ -26,7 +26,7 @@ function translateLabel(label: string): string {
  * batteryWarning". A name whose last word is none of these is the user's own wording and is kept.
  */
 const GENERATED_NAME_TAIL =
-    /^(unreach|unreachable|offline|online|connected|connection|connectivity|reachable|alive|lowbat|lowbattery|batterywarning|battery|bat|warning|error|fault|maintain|maintenance|working|busy|state|value|actual|power|current|voltage|energy|consumption|frequency|level)$/i;
+    /^(unreach|unreachable|offline|online|connected|connection|connectivity|reachable|alive|lowbat|lowbattery|batterywarning|battery|bat|warning|error|fault|maintain|maintenance|working|busy|state|value|actual|power|current|voltage|energy|consumption|frequency|level|illuminance|illumination|brightness|luminance|lux)$/i;
 
 /**
  * Whether a name looks like the one an adapter generates for a state, as opposed to a name the user
