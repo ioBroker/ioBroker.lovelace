@@ -91,6 +91,7 @@ After that checkout modified version in `./build` folder. Then.
 * (@GermanBluefox) A `media_player` no longer stays `off` after it was switched on
 * (Garfonso/Claude) New device type `camera` (role `link.camera`): a `camera`, plus entities for its settings, doorbell, motion zones and snapshot
 * (Garfonso/Claude) The key buttons of a TV no longer collapse into a single button after a restart
+* (Garfonso/Claude) A camera url that delivers an endless stream no longer fills the memory
 
 ### 7.6.0 (2026-12-14)
 * (Garfonso/Claude) The settings warn when another instance already uses the configured port.
