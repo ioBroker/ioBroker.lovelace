@@ -167,7 +167,7 @@ function runCommand(command: string, args: string[], cwd: string, logMessage?: s
         });
         child.on('error', err => {
             console.error(`Cannot execute ${cmd}: ${err}`);
-            reject(err);
+            reject(err instanceof Error ? err : new Error(String(err)));
         });
     });
 }

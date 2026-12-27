@@ -49,7 +49,7 @@
     "@alcalzone/release-script-plugin-license": "^5.2.2",
     "@alcalzone/release-script-plugin-manual-review": "^5.2.0",
     "@iobroker/adapter-dev": "^1.5.0",
-    "@iobroker/eslint-config": "^2.3.4",
+    "@iobroker/ox-config": "^0.1.0",
     "@iobroker/testing": "^6.3.4",
     "@iobroker/types": "^7.2.5",
     "@tsconfig/node22": "^22.0.7",
@@ -61,8 +61,7 @@
     "nyc": "^18.0.0",
     "rimraf": "^6.1.4",
     "source-map-support": "^0.5.21",
-    "ts-node": "^10.9.2",
-    "typescript": "~6.0.3"
+    "tsx": "^4.23.16"
   },
   "main": "build/main.js",
   "files": [
@@ -83,12 +82,13 @@
     "prebuild:ts": "rimraf build",
     "build:ts": "build-adapter ts",
     "watch:ts": "build-adapter ts --watch",
-    "test:ts": "mocha --require test/ts-env-setup.js --require ts-node/register --require test/mocha.setup.js \"src/**/*.test.ts\"",
+    "test:ts": "mocha --require test/ts-env-setup.js --require tsx/cjs --require test/mocha.setup.js \"src/**/*.test.ts\"",
     "test:unit": "npm run test:ts",
     "test:package": "mocha test/package --exit",
     "test:integration": "mocha test/integration --timeout 30000 --exit",
     "test": "npm run test:ts && npm run test:package",
-    "lint": "eslint -c eslint.config.mjs .",
+    "lint": "oxlint && oxfmt --check",
+    "format": "oxfmt",
     "check": "tsc --noEmit",
     "coverage": "nyc npm run test:ts",
     "rename": "node tasks.ts --rename",
@@ -112,7 +112,7 @@
       ".ts"
     ],
     "require": [
-      "ts-node/register"
+      "tsx/cjs"
     ],
     "reporter": [
       "text-summary",

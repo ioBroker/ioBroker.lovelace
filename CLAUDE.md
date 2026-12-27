@@ -9,8 +9,10 @@ ioBroker.lovelace is an ioBroker adapter that exposes ioBroker devices to a Home
 ## Commands
 
 ```bash
-# Lint
+# Lint: oxlint + format check with oxfmt (@iobroker/ox-config)
 npm run lint
+npx oxlint --fix       # autofix
+npm run format         # format with oxfmt
 
 # Type check (TypeScript, no emit)
 npm run check
@@ -18,14 +20,14 @@ npm run check
 # Build TypeScript (src/ → build/) via build-adapter
 npm run build
 
-# Unit tests (TypeScript: src/**/*.test.ts via mocha + ts-node)
+# Unit tests (TypeScript: src/**/*.test.ts via mocha + tsx)
 npm run test:ts        # npm run test:unit is an alias for this
 
 # Full test = unit tests + package validation
 npm test
 
 # Run a single unit test file
-npx mocha --require test/ts-env-setup.js --require ts-node/register --require test/mocha.setup.js src/lib/converters/sensor.test.ts
+npx mocha --require test/ts-env-setup.js --require tsx/cjs --require test/mocha.setup.js src/lib/converters/sensor.test.ts
 
 # Integration tests (@iobroker/testing harness; several minutes; no dev-server needed)
 npm run test:integration
@@ -173,6 +175,8 @@ The WS `get_states` handler returns `_getFrontendStates()` — a clean array of 
 - `typescriptOutDir: "build"` — compiled JS goes to `build/`
 - `typescriptRaw.outbase: "src"` — preserves subdirectory structure (`src/lib/.../foo.ts` → `build/lib/.../foo.js`)
 
+TypeScript is 7.1 and comes with `@iobroker/ox-config` (a peer dependency), so it is not listed in `package.json`. It has no compiler API: `require('typescript')` only returns the version, so tools that need the API (`ts-node`, `typescript-eslint`) do not work.
+
 ## Adding a new entity type
 
 1. Create `src/lib/converters/<type>.ts`, extend `Converter`, override `convertEntities()` (and `processManualEntity()` if user-configured mappings are supported).
@@ -186,7 +190,7 @@ The WS `get_states` handler returns `_getFrontendStates()` — a clean array of 
 
 ## Testing patterns
 
-**Unit tests** are TypeScript (`src/**/*.test.ts`), run via `npm run test:ts` (= `npm run test:unit`) using mocha + ts-node + Chai + Sinon. `test/ts-env-setup.js` and `test/mocha.setup.js` are required hooks. `dataSingleton` is typically reset/mocked between tests. Run one file with the `npx mocha --require ... src/lib/.../x.test.ts` form shown above.
+**Unit tests** are TypeScript (`src/**/*.test.ts`), run via `npm run test:ts` (= `npm run test:unit`) using mocha + tsx + Chai + Sinon (tsx does not check types, `npm run check` does). `test/ts-env-setup.js` and `test/mocha.setup.js` are required hooks. `dataSingleton` is typically reset/mocked between tests. Run one file with the `npx mocha --require ... src/lib/.../x.test.ts` form shown above.
 
 **Integration tests** in `test/integration` (objects loaded from `test/testData/*.json`) use the `@iobroker/testing` harness, which spins up a real in-process adapter. They take several minutes and need no separate dev-server — run `npm run test:integration`.
 
