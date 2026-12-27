@@ -244,6 +244,26 @@ Die Temperatur wird in Lovelace über einen runden Slider gesteuert. Darunter gi
 ![Clima More Info](media/climate-entity-full-moreinfo.JPG)
 ![Clima Attributes](media/climate-entity-full-attributes.JPG)
 
+### Kamera
+Domain: `camera`
+
+ioBroker-Geräte: Kamera (`camera`), Bild (`image`).
+
+Die Kamera zeigt das Bild hinter der URL des Geräts (Rolle `link.camera`). Es ist ein Standbild, das das Frontend regelmäßig neu lädt; die URL muss eine `http(s)`-Adresse sein, die ein einzelnes Bild liefert. Für Video / Live-Streams siehe [Funktionen → Video](features.md#video--live-stream-anzeigen).
+
+Ein Kamera-Gerät kann viel mehr als ein Bild zeigen, und jeder seiner States wird eine eigene Entität. Alle tragen den Namen der Kamera und gehören zu ihrem Gerät:
+
+| States des Geräts | Entität |
+|---|---|
+| Privatsphäre, Aufnahme, HDR, Nachtmodus, Autofokus, Spiegeln, LED, Stummschalten, … (`switch.camera.*`) | `switch` |
+| Nachtsicht, LED-Helligkeit, Preset, … (`level.camera.*`) mit festen Werten | `select` |
+| Schwenken, Neigen, Zoom, Drehung, Lautstärke, … (`level.camera.*`) | `number` |
+| Bildrate (`value.camera.framerate`) | `sensor` |
+| Klingel (`button.press.doorbell`), Bewegungszonen (`sensor.motion.zone`), Privatsphäre-Blende (`indicator.camera.privacy`) | `binary_sensor` |
+| Schnappschuss (`button.camera.snapshot`) | `button` |
+
+Ein `level.camera.*`-State wird ein `select`, wenn sein Objekt die Werte in `common.states` aufzählt, sonst eine `number` mit dem Bereich (`min`, `max`, `step`) des Objekts. Der Bewegungsmelder einer Kamera (`sensor.motion`) ist ein `binary_sensor` wie bei jedem Bewegungsmelder.
+
 ## Besondere Entitäten
 
 ### Wetter

@@ -244,6 +244,26 @@ Temperature is controlled in Lovelace via a round slider. Below it, buttons sele
 ![Climate more info](../de/media/climate-entity-full-moreinfo.JPG)
 ![Climate attributes](../de/media/climate-entity-full-attributes.JPG)
 
+### Camera
+Domain: `camera`
+
+ioBroker devices: camera (`camera`), image (`image`).
+
+The camera shows the picture behind the URL of the device (role `link.camera`). It is a still picture that the frontend reloads; the URL has to be an `http(s)` address that returns one picture. For video / live streams see [Features → Video](features.md#video--live-streams).
+
+A camera device can do much more than show a picture, and every state of it becomes an entity of its own. All of them carry the name of the camera and belong to its device:
+
+| States of the device | Entity |
+|---|---|
+| Privacy, recording, HDR, night mode, autofocus, flip, LED, mute, … (`switch.camera.*`) | `switch` |
+| Night vision, LED brightness, preset, … (`level.camera.*`) with a fixed set of values | `select` |
+| Pan, tilt, zoom, rotation, volume, … (`level.camera.*`) | `number` |
+| Frame rate (`value.camera.framerate`) | `sensor` |
+| Doorbell (`button.press.doorbell`), motion zones (`sensor.motion.zone`), privacy shutter (`indicator.camera.privacy`) | `binary_sensor` |
+| Snapshot (`button.camera.snapshot`) | `button` |
+
+A `level.camera.*` state is a `select` when its object lists the values in `common.states`, otherwise a `number` with the range (`min`, `max`, `step`) of the object. The motion sensor of a camera (`sensor.motion`) is a `binary_sensor` as for every motion sensor.
+
 ## Special entities
 
 ### Weather

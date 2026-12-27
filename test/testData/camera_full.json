@@ -1,0 +1,346 @@
+{
+    "adapter.0.camera.FrontDoor": {
+        "type": "device",
+        "common": {
+            "name": "Front Door Camera"
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.camera.FrontDoor.url": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Picture",
+            "type": "string",
+            "role": "link.camera",
+            "read": true,
+            "write": false
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.url",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.privacy": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Privacy mode",
+            "type": "boolean",
+            "role": "switch.camera.privacy",
+            "read": true,
+            "write": true
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.privacy",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.hdr": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera HDR",
+            "type": "boolean",
+            "role": "switch.camera.hdr",
+            "read": true,
+            "write": true
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.hdr",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.nightvision": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Night vision",
+            "type": "number",
+            "role": "level.camera.nightvision",
+            "read": true,
+            "write": true,
+            "states": {
+                "0": "Off",
+                "1": "On",
+                "2": "Auto"
+            }
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.nightvision",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.led_brightness": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera LED brightness",
+            "type": "number",
+            "role": "level.camera.led.brightness",
+            "read": true,
+            "write": true,
+            "min": 0,
+            "max": 100,
+            "unit": "%"
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.led_brightness",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.pan": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Pan",
+            "type": "number",
+            "role": "level.camera.pan",
+            "read": true,
+            "write": true,
+            "min": -170,
+            "max": 170,
+            "unit": "°"
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.pan",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.zoom": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Zoom",
+            "type": "number",
+            "role": "level.camera.zoom",
+            "read": true,
+            "write": true
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.zoom",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.framerate": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Frame rate",
+            "type": "number",
+            "role": "value.camera.framerate",
+            "read": true,
+            "write": false,
+            "unit": "fps"
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.framerate",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.shutter": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Shutter closed",
+            "type": "boolean",
+            "role": "indicator.camera.privacy",
+            "read": true,
+            "write": false
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.shutter",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.motion": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Motion",
+            "type": "boolean",
+            "role": "sensor.motion",
+            "read": true,
+            "write": false
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.motion",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.zone_driveway": {
+        "type": "state",
+        "common": {
+            "name": "Driveway",
+            "type": "boolean",
+            "role": "sensor.motion.zone",
+            "read": true,
+            "write": false
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.zone_driveway",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.zone_porch": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Porch",
+            "type": "boolean",
+            "role": "sensor.motion.zone",
+            "read": true,
+            "write": false
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.zone_porch",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.doorbell": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Doorbell",
+            "type": "boolean",
+            "role": "button.press.doorbell",
+            "read": true,
+            "write": false
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.doorbell",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.snapshot": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Take snapshot",
+            "type": "boolean",
+            "role": "button.camera.snapshot",
+            "read": false,
+            "write": true
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.snapshot",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.camera.FrontDoor.battery": {
+        "type": "state",
+        "common": {
+            "name": "Front Door Camera Battery",
+            "type": "number",
+            "role": "value.battery",
+            "read": true,
+            "write": false,
+            "unit": "%"
+        },
+        "native": {},
+        "_id": "adapter.0.camera.FrontDoor.battery",
+        "from": "system.adapter.javascript.1",
+        "user": "system.user.admin",
+        "ts": 1592055615999,
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    }
+}
