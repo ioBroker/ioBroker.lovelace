@@ -26,7 +26,9 @@ __export(tvEntity_exports, {
 module.exports = __toCommonJS(tvEntity_exports);
 var import_type_detector = require("@iobroker/type-detector");
 var import_baseEntity = require("./baseEntity");
+var import_entity_id = require("./entity_id");
 var import_mediaPlayerEntity = require("./mediaPlayerEntity");
+var import_selectEntity = require("./selectEntity");
 var import_statesMap = require("../statesMap");
 const adapterData = require("../../../lib/dataSingleton");
 const SUPPORT_PAUSE = 1;
@@ -84,30 +86,6 @@ function iconOfKey(key) {
 function writeValue(value) {
   return (_entity, command, _data, user) => adapterData.adapter.setForeignStateAsync(command.setId, value, false, { user });
 }
-function optionsOfState(obj, fallback) {
-  var _a, _b, _c;
-  const common = (_a = obj == null ? void 0 : obj.common) != null ? _a : {};
-  const states = (0, import_statesMap.normalizeStates)(common.states);
-  const value2label = {};
-  if (Array.isArray(states)) {
-    for (const value of states) {
-      value2label[String(value)] = fallback[String(value)] || String(value);
-    }
-  } else if (states) {
-    for (const value of Object.keys(states)) {
-      value2label[value] = String((_c = (_b = states[value]) != null ? _b : fallback[value]) != null ? _c : value);
-    }
-  } else {
-    for (const value of Object.keys(fallback)) {
-      value2label[value] = fallback[value];
-    }
-  }
-  const label2value = {};
-  for (const [value, label] of Object.entries(value2label)) {
-    label2value[label] = value;
-  }
-  return { labels: Object.values(value2label), label2value, value2label };
-}
 class TvEntity extends import_mediaPlayerEntity.MediaPlayerEntity {
   /** @param params - converter parameters */
   constructor(params) {
@@ -130,7 +108,7 @@ class TvEntity extends import_mediaPlayerEntity.MediaPlayerEntity {
     const input = controls.states.find((s) => s.id && s.name === "INPUT");
     if (input == null ? void 0 : input.id) {
       const inputId = input.id;
-      const { labels, label2value, value2label } = optionsOfState(objects[inputId], import_type_detector.TV_INPUTS);
+      const { labels, label2value, value2label } = (0, import_selectEntity.optionsOfState)(objects[inputId], import_type_detector.TV_INPUTS);
       this.attributes.source_list = labels;
       this.context.ATTRIBUTES.push({
         attribute: "source",
@@ -161,7 +139,7 @@ class TvEntity extends import_mediaPlayerEntity.MediaPlayerEntity {
     const app = controls.states.find((s) => s.id && s.name === "APP");
     if (app == null ? void 0 : app.id) {
       const appId = app.id;
-      const { value2label } = optionsOfState(objects[appId], import_type_detector.TV_APPS);
+      const { value2label } = (0, import_selectEntity.optionsOfState)(objects[appId], import_type_detector.TV_APPS);
       this.context.ATTRIBUTES.push({
         attribute: "app_name",
         getId: appId,
@@ -219,12 +197,13 @@ class TvKeyEntity extends import_baseEntity.BaseEntity {
     super(name, params.room, params.func, params.objects[params.id], "button", entityId);
     this.context.STATE.getId = null;
     this.context.STATE.setId = keyId;
+    this.context.registryId = `${keyId}${import_entity_id.REGISTRY_ID_SEPARATOR}${key}`;
     this.state = "unknown";
     this.attributes.icon = iconOfKey(key);
     this.context.COMMANDS = [{ service: "press", setId: keyId, val: key, parseCommand: writeValue(key) }];
   }
 }
-class TvAppEntity extends import_baseEntity.BaseEntity {
+class TvAppEntity extends import_selectEntity.SelectEntity {
   /**
    * @param params - converter parameters of the TV
    * @param appId - the ioBroker state id of `media.app`
@@ -232,34 +211,7 @@ class TvAppEntity extends import_baseEntity.BaseEntity {
    * @param entityId - the entity_id to use, e.g. `select.living_room_tv_app`
    */
   constructor(params, appId, name, entityId) {
-    super(name, params.room, params.func, params.objects[params.id], "select", entityId);
-    const { labels, label2value, value2label } = optionsOfState(params.objects[appId], import_type_detector.TV_APPS);
-    this.attributes.icon = "mdi:apps";
-    this.attributes.options = labels;
-    this.context.STATE.getId = appId;
-    this.context.STATE.setId = appId;
-    this.context.STATE.getParser = (entity, _attribute, state) => {
-      const value = state == null ? void 0 : state.val;
-      entity.state = value === null || value === void 0 ? "unknown" : value2label[String(value)] || String(value);
-    };
-    this.context.COMMANDS = [
-      {
-        service: "select_option",
-        setId: appId,
-        parseCommand: (_entity, command, data, user) => {
-          var _a;
-          const asked = data.service_data.option;
-          const wanted = typeof asked === "string" ? asked : "";
-          return adapterData.adapter.setForeignStateAsync(
-            command.setId,
-            (_a = label2value[wanted]) != null ? _a : wanted,
-            false,
-            { user }
-          );
-        }
-      }
-    ];
-    this.addID2entity(appId);
+    super(params, { setId: appId, name, entityId, icon: "mdi:apps", fallback: import_type_detector.TV_APPS });
   }
 }
 // Annotate the CommonJS export names for ESM import in node:

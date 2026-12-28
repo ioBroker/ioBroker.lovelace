@@ -28,6 +28,7 @@ var import_adapter_core = require("@iobroker/adapter-core");
 var import_autoEntities = require("./modules/autoEntities");
 var utils = __toESM(require("./entities/utils"));
 var import_baseEntity = require("./entities/baseEntity");
+var import_entity_id = require("./entities/entity_id");
 var import_friendly_name = require("./entities/friendly_name");
 var import_imageEntity = require("./entities/imageEntity");
 var import_sun = require("./sun");
@@ -61,6 +62,7 @@ var import_humidifier = require("./converters/humidifier");
 var import_water_heater = require("./converters/water_heater");
 var import_media_player = require("./converters/media_player");
 var import_tv = require("./converters/tv");
+var import_select = require("./converters/select");
 var import_browser_mod = __toESM(require("./modules/browser_mod"));
 var import_history = __toESM(require("./modules/history"));
 var import_conversation = __toESM(require("./modules/conversation"));
@@ -2655,10 +2657,7 @@ ${hideScript.join("\n")}
       entityData.autoEntityIdFormat = format;
     }
     entityData.autoEntityIdFormat = entityData.autoEntityIdFormat || "name";
-    const keyOf = (e) => {
-      var _a2, _b2, _c, _d;
-      return `${String(e.entity_id).split(".")[0]}.${(_d = (_b2 = (_a2 = e.context) == null ? void 0 : _a2.STATE) == null ? void 0 : _b2.getId) != null ? _d : (_c = e.context) == null ? void 0 : _c.id}`;
-    };
+    const keyOf = (e) => (0, import_entity_id.getRegistryKey)(e);
     const oldKeyToId = {};
     const protectedIds = /* @__PURE__ */ new Set();
     for (const e of entityData.entities) {

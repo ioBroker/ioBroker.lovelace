@@ -34,11 +34,14 @@ module.exports = __toCommonJS(media_player_exports);
 var import_type_detector = require("@iobroker/type-detector");
 var import_converter = __toESM(require("./converter"));
 var import_mediaPlayerEntity = require("../entities/mediaPlayerEntity");
+var import_mediaButtonEntity = require("../entities/mediaButtonEntity");
 const adapterData = require("../../../lib/dataSingleton");
 class MediaPlayerConverter extends import_converter.default {
   /** @inheritdoc */
   static convertEntities(params) {
-    return [new import_mediaPlayerEntity.MediaPlayerEntity(params)];
+    const player = new import_mediaPlayerEntity.MediaPlayerEntity(params);
+    const name = player.attributes.friendly_name || params.friendlyName || params.id;
+    return [player, ...(0, import_mediaButtonEntity.mediaButtons)(params, name)];
   }
 }
 import_converter.default.converters[import_type_detector.Types.media] = MediaPlayerConverter;

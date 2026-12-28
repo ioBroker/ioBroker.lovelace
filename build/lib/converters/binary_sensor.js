@@ -19,29 +19,59 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var binary_sensor_exports = {};
 __export(binary_sensor_exports, {
   BinarySensorConverter: () => BinarySensorConverter,
-  connectivityIndicator: () => import_indicators.connectivityIndicator,
+  connectivityIndicator: () => import_indicators2.connectivityIndicator,
   default: () => binary_sensor_default,
-  processBattery: () => import_indicators.processBattery,
+  processBattery: () => import_indicators2.processBattery,
   processButtonSensor: () => processButtonSensor,
   processCoAlarm: () => processCoAlarm,
   processContact: () => processContact,
   processDoor: () => processDoor,
-  processError: () => import_indicators.processError,
+  processError: () => import_indicators2.processError,
   processFireAlarm: () => processFireAlarm,
   processFloodAlarm: () => processFloodAlarm,
-  processMaintenance: () => import_indicators.processMaintenance,
+  processMaintenance: () => import_indicators2.processMaintenance,
   processManualEntity: () => processManualEntity,
   processMotion: () => processMotion,
+  processPresence: () => processPresence,
   processWindow: () => processWindow,
-  processWorking: () => import_indicators.processWorking
+  processWorking: () => import_indicators2.processWorking
 });
 module.exports = __toCommonJS(binary_sensor_exports);
 var import_type_detector = require("@iobroker/type-detector");
 var import_converter = require("./converter");
 var import_binarySensorEntity = require("../entities/binarySensorEntity");
 var import_indicators = require("./indicators");
+var import_indicators2 = require("./indicators");
+const ILLUMINANCE = {
+  state: "SECOND",
+  suffix: "illuminance",
+  label: "Illuminance",
+  deviceClass: "illuminance",
+  unit: "lx"
+};
+function withIlluminance(parameters, sensor) {
+  const baseName = sensor.entity_id.split(".")[1];
+  const illuminance = (0, import_indicators.generateMeasurementSensors)(
+    { ...parameters, friendlyName: String(sensor.attributes.friendly_name || baseName) },
+    [ILLUMINANCE],
+    baseName
+  );
+  for (const entity of illuminance) {
+    entity.context.deviceId = sensor.context.deviceId;
+  }
+  return [sensor, ...illuminance];
+}
 function processMotion(parameters) {
-  return [new import_binarySensorEntity.BinarySensorEntity(parameters, { deviceClass: "motion", icon: "mdi:motion-sensor" })];
+  return withIlluminance(
+    parameters,
+    new import_binarySensorEntity.BinarySensorEntity(parameters, { deviceClass: "motion", icon: "mdi:motion-sensor" })
+  );
+}
+function processPresence(parameters) {
+  return withIlluminance(
+    parameters,
+    new import_binarySensorEntity.BinarySensorEntity(parameters, { deviceClass: "occupancy", icon: "mdi:account-eye" })
+  );
 }
 function processDoor(parameters) {
   return [new import_binarySensorEntity.BinarySensorEntity(parameters, { deviceClass: "door", icon: "mdi:door" })];
@@ -82,6 +112,8 @@ class BinarySensorConverter extends import_converter.Converter {
     switch (params.controls.type) {
       case import_type_detector.Types.motion:
         return processMotion(params);
+      case import_type_detector.Types.presence:
+        return processPresence(params);
       case import_type_detector.Types.door:
         return processDoor(params);
       case import_type_detector.Types.window:
@@ -102,6 +134,7 @@ class BinarySensorConverter extends import_converter.Converter {
   }
 }
 import_converter.Converter.converters[import_type_detector.Types.motion] = BinarySensorConverter;
+import_converter.Converter.converters[import_type_detector.Types.presence] = BinarySensorConverter;
 import_converter.Converter.converters[import_type_detector.Types.door] = BinarySensorConverter;
 import_converter.Converter.converters[import_type_detector.Types.window] = BinarySensorConverter;
 import_converter.Converter.converters[import_type_detector.Types.fireAlarm] = BinarySensorConverter;
@@ -111,6 +144,7 @@ import_converter.Converter.converters[import_type_detector.Types.contact] = Bina
 import_converter.Converter.converters[import_type_detector.Types.coAlarm] = BinarySensorConverter;
 var binary_sensor_default = {
   processMotion,
+  processPresence,
   processDoor,
   processWindow,
   processFireAlarm,
@@ -136,6 +170,7 @@ var binary_sensor_default = {
   processMaintenance,
   processManualEntity,
   processMotion,
+  processPresence,
   processWindow,
   processWorking
 });
