@@ -372,7 +372,8 @@
     "pwaName": "ioBroker",
     "pwaShortName": "IoB",
     "autoEntityIdFormat": "name",
-    "tvKeyButtons": "navigation"
+    "tvKeyButtons": "navigation",
+    "assistantInstance": ""
   },
   "instanceObjects": [
     {

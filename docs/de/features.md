@@ -2,7 +2,7 @@
 # Funktionen
 
 * [Benachrichtigungen](#benachrichtigungen)
-* [Sprachsteuerung](#sprachsteuerung)
+* [Assist: Chat und Sprachsteuerung](#assist-chat-und-sprachsteuerung)
 * [Video / Live-Stream anzeigen](#video--live-stream-anzeigen)
 * [Fernseher](#fernseher)
 * [Wo ein Datenpunkt verwendet wird](#wo-ein-datenpunkt-verwendet-wird)
@@ -24,8 +24,19 @@ setState('lovelace.0.notifications.add', '{"message": "Nachrichtentext", "title"
 setState('lovelace.0.notifications.add', 'Nachrichtentext'); // Kurzform
 ```
 
-## Sprachsteuerung
-Alle Befehle aus dem Web-Interface werden mit `ack=false` in den State `lovelace.X.conversation` geschrieben. Man kann ein Skript schreiben, das darauf reagiert und antwortet:
+## Assist: Chat und Sprachsteuerung
+Die Sprechblase oben im Dashboard (auf schmalen Bildschirmen: „Assist“ im Drei-Punkte-Menü) öffnet einen Dialog für Fragen und Befehle in normaler Sprache. Wer antwortet, bestimmst du.
+
+### ioBroker.assistant
+In den Einstellungen des Adapters als **Assistant-Instanz** eine Instanz von [ioBroker.assistant](https://github.com/ioBroker/ioBroker.assistant) auswählen. Der Dialog spricht dann mit dem Assistenten: Er kennt deine Geräte, beantwortet Fragen und schaltet.
+
+* Jeder Benutzer des Frontends hat sein eigenes Gespräch, eine Nachfrage wie „und in der Küche?“ funktioniert also. Der Assistent sieht die Frage als von `lovelace.0:<Benutzer>` kommend.
+* **Sprache:** Im ioBroker.assistant den Sprachteil einschalten (Spracherkennung, und eine Stimme, wenn Antworten vorgelesen werden sollen). Der Dialog hat dann ein Mikrofon. Die Aufnahme endet von selbst, wenn du aufhörst zu sprechen; der Assistent erkennt sie, seine Antwort wird angezeigt und, wenn er eine Stimme hat, vorgelesen. Nach einer Antwort, die eine Frage ist, hört der Dialog wieder zu.
+* Browser geben das Mikrofon nur auf Seiten frei, die per `https` (oder von `localhost`) geladen wurden. Ohne hat der Dialog kein Mikrofon, egal was der Assistent kann.
+* Hinter einem Reverse-Proxy muss eine gesprochene Antwort da sein, bevor der Proxy das Warten aufgibt (nginx: `proxy_read_timeout`, Standard 60 Sekunden): Der Browser fragt nach ihr, sobald du zu sprechen beginnst.
+
+### Eigenes Skript
+Ohne Assistant-Instanz wird jede Frage mit `ack=false` in den State `lovelace.X.conversation` geschrieben. Man kann ein Skript schreiben, das darauf reagiert und antwortet:
 
 ```js
 on({id: 'lovelace.0.conversation', ack: false, change: 'any'}, obj => {

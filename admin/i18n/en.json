@@ -453,5 +453,7 @@
     "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.",
     "Navigation keys only": "Navigation keys only",
     "Every key of the device": "Every key of the device",
-    "No key buttons": "No key buttons"
+    "No key buttons": "No key buttons",
+    "Assistant instance": "Assistant instance",
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation."
 }
