@@ -66,6 +66,42 @@ describe('converters/media_player', function () {
         });
     });
 
+    describe('what is playing', function () {
+        it('maps album, track and genre to attributes', function () {
+            const [player] = MediaPlayerConverter.convertEntities(
+                makeParameters([
+                    { id: STATE_ID, name: 'STATE' },
+                    { id: `${DEVICE_ID}.album`, name: 'ALBUM' },
+                    { id: `${DEVICE_ID}.track`, name: 'TRACK' },
+                    { id: `${DEVICE_ID}.genre`, name: 'GENRE' },
+                ]),
+            );
+            const mapped = Object.fromEntries(player.context.ATTRIBUTES.map(a => [a.getId, a.attribute]));
+            expect(mapped[`${DEVICE_ID}.album`]).to.equal('media_album_name');
+            expect(mapped[`${DEVICE_ID}.track`]).to.equal('media_track');
+            expect(mapped[`${DEVICE_ID}.genre`]).to.equal('media_genre');
+        });
+
+        it('is music as long as it has an artist, so the cards show the artist', function () {
+            const [player] = MediaPlayerConverter.convertEntities(
+                makeParameters([
+                    { id: STATE_ID, name: 'STATE' },
+                    { id: `${DEVICE_ID}.artist`, name: 'ARTIST' },
+                ]),
+            );
+            const artist = player.context.ATTRIBUTES.find(a => a.attribute === 'media_artist')!;
+            expect(player.attributes.media_content_type).to.equal('unknown');
+
+            artist.getParser!(player, artist, { val: 'Nina Simone' } as ioBroker.State);
+            expect(player.attributes.media_artist).to.equal('Nina Simone');
+            expect(player.attributes.media_content_type).to.equal('music');
+
+            artist.getParser!(player, artist, { val: '' } as ioBroker.State);
+            expect(player.attributes.media_artist).to.equal('');
+            expect(player.attributes.media_content_type).to.equal('unknown');
+        });
+    });
+
     describe('states of type-detector 6.4', function () {
         it('switches the player with POWER', function () {
             const params = makeParameters([

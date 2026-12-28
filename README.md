@@ -93,6 +93,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) The key buttons of a TV no longer collapse into a single button after a restart
 * (Garfonso/Claude) A camera url that delivers an endless stream no longer fills the memory
 * (Garfonso/Claude) Devices that report their signal strength (role `value.rssi`) get a diagnostic `sensor` for it
+* (Garfonso/Claude) Media players: album, track and genre as attributes, and the cards show the artist
 
 ### 7.6.0 (2026-12-14)
 * (Garfonso/Claude) The settings warn when another instance already uses the configured port.

@@ -234,6 +234,13 @@ Although sensors usually consist of a single ioBroker state (so manual configura
 
 A device of any type that reports how well it is received (role `value.rssi`) additionally gets a `sensor` for its signal strength, e.g. `sensor.kitchen_plug_signal_strength`. It is a *diagnostic* entity: it belongs to the device and can be used in every card, but the dashboards Lovelace generates on its own leave it out.
 
+### Media player
+Domain: `media_player`
+
+ioBroker devices: media player (`mediaPlayer`), TV (`tv`).
+
+Besides the controls, the player carries what is playing: title, artist, album (`media_album_name`), track number (`media_track`), cover, duration and position. As long as there is an artist, the cards show it below the title. Home Assistant has no place for the genre; it is available as the attribute `media_genre` for templates and custom cards.
+
 ### Climate
 Domain: `climate`
 

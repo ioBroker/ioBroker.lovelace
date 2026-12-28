@@ -506,8 +506,12 @@ export class MediaPlayerEntity extends BaseEntity {
         }
 
         for (const [name, attr] of [
-            ['ARTIST', 'media_artist'],
             ['TITLE', 'media_title'],
+            ['ALBUM', 'media_album_name'],
+            ['TRACK', 'media_track'],
+            // Home Assistant has no attribute for the genre and no card shows one. It is there for
+            // templates and custom cards, under the name the other media attributes suggest.
+            ['GENRE', 'media_genre'],
             ['DURATION', 'media_duration'],
             ['EPISODE', 'media_episode'],
             ['SEASON', 'media_season'],
@@ -517,6 +521,21 @@ export class MediaPlayerEntity extends BaseEntity {
                 this.context.ATTRIBUTES.push({ attribute: attr, getId: state.id });
                 this.addID2entity(state.id);
             }
+        }
+
+        state = controls.states.find(s => s.id && s.name === 'ARTIST');
+        if (state?.id) {
+            this.context.ATTRIBUTES.push({
+                attribute: 'media_artist',
+                getId: state.id,
+                getParser: (ent, _attr, st): void => {
+                    ent.attributes.media_artist = st?.val ?? null;
+                    // The cards show the artist below the title for music only, and the name of the
+                    // app for everything else. Something that has an artist is music.
+                    ent.attributes.media_content_type = st?.val ? 'music' : 'unknown';
+                },
+            });
+            this.addID2entity(state.id);
         }
 
         state = controls.states.find(s => s.id && s.name === 'ELAPSED');
