@@ -466,8 +466,9 @@ When creating admin configuration interfaces:
 - Package validation tests
 
 ### Linting
-- ESLint with ioBroker configuration
-- Configuration in `eslint.config.mjs`
+- Oxlint and Oxfmt with the ioBroker configuration (`@iobroker/ox-config`)
+- Configuration in `oxlint.config.mts` and `oxfmt.config.mts`
+- `npm run lint` checks rules and format, `npm run format` fixes the format
 - Must pass linting for pull requests
 
 ## Common Workflows
@@ -496,7 +497,7 @@ When creating admin configuration interfaces:
 
 - **io-package.json**: Adapter metadata, instance objects, dependencies
 - **package.json**: Node.js dependencies and scripts
-- **eslint.config.mjs**: Linting configuration
+- **oxlint.config.mts**, **oxfmt.config.mts**: Linting and formatting configuration
 - **tasks.ts**: Frontend patching (`npm run rename`) and dev-server tasks
 - **lib/defaultConfig.json**: Default adapter configuration
 

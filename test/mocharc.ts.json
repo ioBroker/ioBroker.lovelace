@@ -1,9 +1,7 @@
 {
   "require": [
-    "ts-node/register",
+    "test/ts-env-setup.js",
+    "tsx/cjs",
     "test/mocha.setup.js"
-  ],
-  "ts-node": {
-    "project": "tsconfig.test.json"
-  }
+  ]
 }

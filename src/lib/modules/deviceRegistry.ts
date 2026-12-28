@@ -22,7 +22,6 @@ interface EntityData {
  * Will not store anything to the ioBroker db, currently, but generate devices on the fly.
  */
 class DeviceRegistry {
-    private adapter: ioBroker.Adapter;
     private entityData: EntityData;
     private sendResponse: SendResponseFn;
 
@@ -35,7 +34,6 @@ class DeviceRegistry {
      * @param options.sendResponse - function to send a response to a client
      */
     constructor(options: { adapter: ioBroker.Adapter; entityData: EntityData; sendResponse: SendResponseFn }) {
-        this.adapter = options.adapter;
         this.entityData = options.entityData;
         this.sendResponse = options.sendResponse;
     }
