@@ -230,6 +230,21 @@ class EntityRegistry {
     }
 
     /**
+     * The stored entry of an entity, if the user ever changed something about it. The category is
+     * not the user's to set: it is what the adapter says now, not what it said when the entry was
+     * stored.
+     *
+     * @param entity - the entity to look up
+     */
+    private _storedEntry(entity: EntityLike): RegistryEntry | undefined {
+        const stored = this._entries[entity.entity_id];
+        if (stored) {
+            stored.entity_category = entity.context.entityCategory || null;
+        }
+        return stored;
+    }
+
+    /**
      * Update the entity with the new values from the registry.
      *
      * @param entity - the entity to update
@@ -314,15 +329,14 @@ class EntityRegistry {
             // filters it by device_id). `list_for_display` is the one that returns { entities, ... }.
             const entities = [];
             for (const entity of this.entityData.entities) {
-                const stored = this._entries[entity.entity_id];
-                entities.push(stored || this._createEntryFromEntity(entity));
+                entities.push(this._storedEntry(entity) || this._createEntryFromEntity(entity));
             }
             this.sendResponse(ws, message.id, entities);
             return true;
         } else if (message.type === 'config/entity_registry/get') {
             const entityId = message.entity_id as string;
-            let entityWithId = this._entries[entityId];
             const entity = this.entityData.entityId2Entity[entityId];
+            let entityWithId = entity ? this._storedEntry(entity) : undefined;
             if (!entity) {
                 (ws as { send(data: string): void }).send(
                     JSON.stringify({
@@ -344,8 +358,8 @@ class EntityRegistry {
             const entityIds = message.entity_ids as string[];
             const result: Record<string, RegistryEntry | null> = {};
             for (const entityId of entityIds) {
-                const entityWithId = this._entries[entityId];
                 const entity = this.entityData.entityId2Entity[entityId];
+                const entityWithId = entity ? this._storedEntry(entity) : this._entries[entityId];
                 if (entityWithId) {
                     result[entityId] = entityWithId;
                 } else if (entity) {
@@ -358,8 +372,8 @@ class EntityRegistry {
             return true;
         } else if (message.type === 'config/entity_registry/update') {
             const entityId = message.entity_id as string;
-            let entityWithId = this._entries[entityId];
             const entity = this.entityData.entityId2Entity[entityId];
+            let entityWithId = entity ? this._storedEntry(entity) : undefined;
             if (!entity) {
                 (ws as { send(data: string): void }).send(
                     JSON.stringify({

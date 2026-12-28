@@ -141,6 +141,36 @@ describe('modules/entityRegistry', function () {
             expect(full.entity_category).to.equal('diagnostic');
         });
 
+        it('takes the category from the entity, also for an entry that was stored without one', function () {
+            const responses: { data: any }[] = [];
+            const entity = makeEntity({
+                entity_id: 'sensor.plug_battery',
+                platform: 'sensor',
+                context: { id: 'adapter.0.plug.battery', deviceId: 'adapter.0.plug', entityCategory: 'diagnostic' },
+            });
+            const registry = makeRegistry({
+                entityData: makeEntityData([entity], { 'sensor.plug_battery': entity }),
+                sendResponse: (_ws: unknown, _id: unknown, data: unknown) => responses.push({ data }),
+            });
+            // the user renamed the sensor before it became a diagnostic entity
+            (registry as Record<string, any>)._entries = {
+                'sensor.plug_battery': { entity_id: 'sensor.plug_battery', name: 'Plug', entity_category: null },
+            };
+
+            registry.processMessage({}, { id: 1, type: 'config/entity_registry/list' });
+            expect(responses[0].data[0]).to.include({ name: 'Plug', entity_category: 'diagnostic' });
+            registry.processMessage(
+                {},
+                { id: 2, type: 'config/entity_registry/get', entity_id: 'sensor.plug_battery' },
+            );
+            expect(responses[1].data.entity_category).to.equal('diagnostic');
+            registry.processMessage(
+                {},
+                { id: 3, type: 'config/entity_registry/get_entries', entity_ids: ['sensor.plug_battery'] },
+            );
+            expect(responses[2].data['sensor.plug_battery'].entity_category).to.equal('diagnostic');
+        });
+
         it('falls back to original_name when name is null', function () {
             const registry = makeRegistry();
             const entry = { name: null, original_name: 'Original', entity_id: 'x.y' };
