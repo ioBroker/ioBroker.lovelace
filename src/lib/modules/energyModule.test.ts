@@ -270,3 +270,54 @@ describe('modules/energyModule cost sensors', function () {
         expect(responses[0].cost_sensors).to.deep.equal({});
     });
 });
+
+describe('modules/energyModule lists of the preferences', function () {
+    const LISTS = ['energy_sources', 'device_consumption', 'device_consumption_water', 'device_consumption_gas'];
+
+    it('answers with every list the frontend maps over when nothing is stored', async function () {
+        const { mod, responses } = makeModule();
+        await mod.init();
+        mod.processMessage({}, { type: 'energy/get_prefs', id: 1 });
+        mod.processMessage({}, { type: 'energy/validate', id: 2 });
+        for (const reply of responses) {
+            expect(reply).to.have.all.keys(LISTS);
+            LISTS.forEach(list => expect(reply[list], list).to.deep.equal([]));
+        }
+    });
+
+    it('adds the lists that preferences of an older version do not have', async function () {
+        // stored before the frontend knew gas devices: without the list the energy dashboard dies
+        const { mod, responses } = makeModule({
+            energy_sources: [{ type: 'gas', stat_energy_from: 'sensor.gas' }],
+            device_consumption: [{ stat_consumption: 'sensor.plug' }],
+        });
+        await mod.init();
+        mod.processMessage({}, { type: 'energy/get_prefs', id: 1 });
+        mod.processMessage({}, { type: 'energy/validate', id: 2 });
+        expect(responses[0].device_consumption).to.deep.equal([{ stat_consumption: 'sensor.plug' }]);
+        expect(responses[0].device_consumption_water).to.deep.equal([]);
+        expect(responses[0].device_consumption_gas).to.deep.equal([]);
+        // one (empty) list of issues per entry
+        expect(responses[1]).to.deep.equal({
+            energy_sources: [[]],
+            device_consumption: [[]],
+            device_consumption_water: [],
+            device_consumption_gas: [],
+        });
+    });
+
+    it('stores gas devices and keeps them when something else is saved', async function () {
+        const { mod, responses, saved } = makeModule({});
+        await mod.init();
+        mod.processMessage(
+            {},
+            { type: 'energy/save_prefs', id: 1, device_consumption_gas: [{ stat_consumption: 'sensor.boiler' }] },
+        );
+        mod.processMessage({}, { type: 'energy/save_prefs', id: 2, device_consumption: [] });
+        await new Promise(resolve => setImmediate(resolve));
+        expect(responses[1].device_consumption_gas).to.deep.equal([{ stat_consumption: 'sensor.boiler' }]);
+        expect(saved[saved.length - 1].device_consumption_gas).to.deep.equal([{ stat_consumption: 'sensor.boiler' }]);
+        mod.processMessage({}, { type: 'energy/validate', id: 3 });
+        expect(responses[2].device_consumption_gas).to.deep.equal([[]]);
+    });
+});
