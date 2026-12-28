@@ -453,5 +453,7 @@
     "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "Een tv kent tot 32 toetsen. Elke toets wordt een button-entiteit met de naam van de tv ervoor.",
     "Navigation keys only": "Alleen navigatietoetsen",
     "Every key of the device": "Alle toetsen van het apparaat",
-    "No key buttons": "Geen toetsknoppen"
+    "No key buttons": "Geen toetsknoppen",
+    "Assistant instance": "Assistent-instantie",
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "De Assist-dialoog vraagt het aan deze instantie van ioBroker.assistant: via tekst en, als spraak daar is ingeschakeld, via de microfoon. Zonder instantie worden vragen naar de state conversation geschreven."
 }

@@ -94,6 +94,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) A camera url that delivers an endless stream no longer fills the memory
 * (Garfonso/Claude) Devices that report their signal strength (role `value.rssi`) get a diagnostic `sensor` for it
 * (Garfonso/Claude) Media players: album, track and genre as attributes, and the cards show the artist
+* (Garfonso/Claude) The Assist dialog can talk to ioBroker.assistant, by text and by voice (new setting "Assistant instance")
 
 ### 7.6.0 (2026-12-14)
 * (Garfonso/Claude) The settings warn when another instance already uses the configured port.

@@ -453,5 +453,7 @@
     "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "Телевизор знает до 32 кнопок. Каждая кнопка становится объектом button с именем телевизора.",
     "Navigation keys only": "Только кнопки навигации",
     "Every key of the device": "Все кнопки устройства",
-    "No key buttons": "Без кнопок"
+    "No key buttons": "Без кнопок",
+    "Assistant instance": "Экземпляр ассистента",
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Диалог Assist обращается к этому экземпляру ioBroker.assistant: текстом и, если там включён голос, через микрофон. Без экземпляра вопросы записываются в состояние conversation."
 }

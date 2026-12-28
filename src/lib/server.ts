@@ -359,6 +359,8 @@ class WebServer {
                 sendResponse: (ws: unknown, id: unknown, result?: unknown) => this._sendResponse(ws, id, result),
                 lang: this.lang,
                 words: this.words,
+                assistant: this.config.assistantInstance,
+                defaultUser: this.config.defaultUser,
             }),
             logbook: new LogbookModule({
                 adapter: this.adapter,
@@ -3042,6 +3044,11 @@ class WebServer {
             await this._modules.image.replyWithImage(req, res);
         });
 
+        // The spoken answer of the Assist dialog. The token is what the dialog was told to ask with.
+        this._app.get('/api/tts_proxy/:token', async (req: any, res: any) => {
+            await this._modules.conversation.replyWithSpeech(req, res);
+        });
+
         // The picture of an `image` entity. Same handler as the camera proxy - the frontend just
         // asks for it under this name, and it checks the entity's access token.
         this._app.get('/api/image_proxy/:entity_id', async (req: any, res: any) => {
@@ -3469,8 +3476,13 @@ class WebServer {
         }
 
         //connection is up, let's add a simple event
-        ws.on('message', async (message: any) => {
+        ws.on('message', async (message: any, isBinary: boolean) => {
             //this.log.debug('PRO-debug: ws message received');
+            // The only binary messages are the microphone of a voice request, see ConversationModule.
+            if (isBinary) {
+                this._modules.conversation.processAudio(ws, message);
+                return;
+            }
             if (typeof message !== 'string') {
                 //try to convert to string here?
                 if (message instanceof Buffer) {
@@ -3749,6 +3761,7 @@ class WebServer {
             //this.log.debug('PRO-debug: ws close');
             ws._subscribes = null;
             this._modules.template.clearWs(ws);
+            this._modules.conversation.clearWs(ws);
             this._modules.condition.clearWs(ws);
             this._modules.iobroker.clearWs(ws);
             clearInterval(testTimer);

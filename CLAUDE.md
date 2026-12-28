@@ -133,7 +133,8 @@ Modules:
 - `DashboardModule` — Lovelace dashboard configs
 - `AreaRegistryModule`, `DeviceRegistryModule` — area/device grouping (devices group by `context.deviceId`)
 - `HistoryModule`, `LogbookModule`, `StatisticsRecorderModule` — history data
-- `PersistentNotifications`, `TodoModule`, `PersonModule`, `ConversationModule` — HA feature parity
+- `PersistentNotifications`, `TodoModule`, `PersonModule` — HA feature parity
+- `ConversationModule` — the Assist dialog (`assist_pipeline/pipeline/list|get|run`). With `config.assistantInstance` set it asks that ioBroker.assistant instance by `sendTo` (`ask`, `transcribe`, `tts`, `ttsAvailable`); without, it writes the question to the state `conversation` and answers with what is written back with ack. Voice: the microphone arrives as **binary** WS frames (the only ones; `server.ts` hands them to `processAudio()`), `speechEnd.ts` decides when the speaker is done, and the browser fetches the spoken answer from `/api/tts_proxy/<token>.wav` — it asks for it at `run-start`, so that reply waits until the answer exists.
 - `EnergyModule` — energy-dashboard prefs
 - `BrowserModModule` — browser_mod integration (target version `3.3.0`; own WS sub-protocol: `connect`/`register`/`settings`/`update`/`store_session`/`delete_session`/`recall_id`/`unregister`/`log`/`create_issue`/`delete_issue`, plus services routed through `call_service`). Only some of those carry a `browserID`. The shipped frontend files are `hass_frontend/static_cards/browser_mod*.js`; 3.x has two panels (`browser-mod`, `browser-mod-config`, see `src/lib/panels.ts`).
 - `UserDataModule` — `frontend/{subscribe,get,set}_user_data` and the `_system_data` trio

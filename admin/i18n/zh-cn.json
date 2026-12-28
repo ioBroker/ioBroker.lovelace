@@ -453,5 +453,7 @@
     "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "电视最多有 32 个按键。每个按键都会生成一个以电视名称开头的 button 实体。",
     "Navigation keys only": "仅导航键",
     "Every key of the device": "设备的所有按键",
-    "No key buttons": "不创建按键按钮"
+    "No key buttons": "不创建按键按钮",
+    "Assistant instance": "助手实例",
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Assist 对话框向此 ioBroker.assistant 实例提问：通过文字，如果那里启用了语音，也可通过麦克风。没有实例时，问题会写入状态 conversation。"
 }

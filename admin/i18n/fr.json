@@ -453,5 +453,7 @@
     "A TV offers up to 32 keys. Every key becomes a button entity named after the TV.": "Un téléviseur propose jusqu'à 32 touches. Chaque touche devient une entité button portant le nom du téléviseur.",
     "Navigation keys only": "Touches de navigation uniquement",
     "Every key of the device": "Toutes les touches de l'appareil",
-    "No key buttons": "Aucun bouton de touche"
+    "No key buttons": "Aucun bouton de touche",
+    "Assistant instance": "Instance de l'assistant",
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "La boîte de dialogue Assist interroge cette instance d'ioBroker.assistant : par texte et, si la voix y est activée, par microphone. Sans instance, les questions sont écrites dans l'état conversation."
 }

@@ -95,6 +95,19 @@
           "lg": 3,
           "xl": 3
         },
+        "assistantInstance": {
+          "type": "instance",
+          "adapter": "assistant",
+          "allowDeactivate": true,
+          "label": "Assistant instance",
+          "help": "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.",
+          "newLine": true,
+          "xs": 12,
+          "sm": 12,
+          "md": 8,
+          "lg": 6,
+          "xl": 6
+        },
         "webComponents": {
           "type": "checkbox",
           "label": "Web component cards",
