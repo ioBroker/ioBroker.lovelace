@@ -23,6 +23,7 @@ entityData.adapter.namespace = 'lovelace.0';
 
 const DEVICE_ID = 'device.0.test';
 const STATE_ID = `${DEVICE_ID}.actual`;
+const LUX_ID = `${DEVICE_ID}.illuminance`;
 
 function makeObj(id: string, name = 'Test Device'): ioBroker.Object {
     return { _id: id, type: 'device', common: { name, role: '' }, native: {} };
@@ -52,7 +53,30 @@ function makeParameters(
     };
 }
 
+/**
+ * Parameters of a sensor that measures the brightness as well, as the type-detector reports it
+ *
+ * @param common - what the object of the brightness state says about it
+ */
+function makeParametersWithIlluminance(common: Record<string, unknown> = { unit: 'lux' }): ConverterParameters {
+    const params = makeParameters([
+        { id: STATE_ID, name: 'ACTUAL' },
+        { id: LUX_ID, name: 'SECOND' },
+    ]);
+    params.objects[LUX_ID] = {
+        _id: LUX_ID,
+        type: 'state',
+        common: { name: 'Test Device Illuminance', role: 'value.brightness', type: 'number', ...common },
+        native: {},
+    } as unknown as ioBroker.Object;
+    return params;
+}
+
 describe('binary_sensor converter', function () {
+    beforeEach(function () {
+        entityData.lang = 'en';
+    });
+
     describe('processMotion', function () {
         it('returns one entity with motion device_class and icon', function () {
             const params = makeParameters([{ id: STATE_ID, name: 'ACTUAL' }]);
@@ -74,6 +98,48 @@ describe('binary_sensor converter', function () {
             const entities = processMotion(params);
             expect(entities[0].context.STATE?.getId).to.equal('');
         });
+
+        it('adds a sensor for the brightness the device measures', function () {
+            const [motion, illuminance, ...more] = processMotion(makeParametersWithIlluminance());
+            expect(more).to.be.empty;
+            expect(motion.attributes.device_class).to.equal('motion');
+            expect(illuminance.entity_id).to.equal('sensor.Test_Device_illuminance');
+            expect(illuminance.attributes.friendly_name).to.equal('Test Device Illuminance');
+            expect(illuminance.attributes.device_class).to.equal('illuminance');
+            expect(illuminance.attributes.state_class).to.equal('measurement');
+            // the unit of the object is kept
+            expect(illuminance.attributes.unit_of_measurement).to.equal('lux');
+            expect(illuminance.context.STATE.getId).to.equal(LUX_ID);
+            // both belong to one device
+            expect(illuminance.context.deviceId).to.equal(DEVICE_ID);
+            expect(motion.context.deviceId).to.equal(DEVICE_ID);
+        });
+
+        it('uses lx when the brightness has no unit', function () {
+            const [, illuminance] = processMotion(makeParametersWithIlluminance({ unit: undefined }));
+            expect(illuminance.attributes.unit_of_measurement).to.equal('lx');
+        });
+
+        it('keeps a name the user gave to the brightness', function () {
+            const [, illuminance] = processMotion(makeParametersWithIlluminance({ name: 'Hallway daylight' }));
+            expect(illuminance.attributes.friendly_name).to.equal('Hallway daylight');
+        });
+
+        it('keeps the entity_id the brightness had as a device of its own', function () {
+            // type-detector 6.4 makes the brightness part of a presence sensor; before, it was an
+            // illuminance device, and its entity_id is in dashboards. The registry knows it by its state.
+            const params = makeParametersWithIlluminance();
+            params.controls.type = Types.motion;
+            params.entityRegistry = {
+                getReservedEntityId: key => (key === `sensor.${LUX_ID}` ? 'sensor.Hallway' : undefined),
+                reserveEntityId: () => {},
+            };
+            Converter.converters[Types.motion]!.convert(params);
+            expect(params.existingEntities.map(e => e.entity_id)).to.deep.equal([
+                'binary_sensor.Test_Device',
+                'sensor.Hallway',
+            ]);
+        });
     });
 
     describe('processPresence', function () {
@@ -92,6 +158,16 @@ describe('binary_sensor converter', function () {
             params.controls.type = Types.presence;
             const entities = Converter.converters[Types.presence]!.convertEntities(params);
             expect(entities[0].attributes.device_class).to.equal('occupancy');
+        });
+
+        it('adds a sensor for the brightness the device measures', function () {
+            const [presence, illuminance, ...more] = processPresence(makeParametersWithIlluminance());
+            expect(more).to.be.empty;
+            expect(presence.attributes.device_class).to.equal('occupancy');
+            expect(illuminance.entity_id).to.equal('sensor.Test_Device_illuminance');
+            expect(illuminance.attributes.device_class).to.equal('illuminance');
+            expect(illuminance.context.STATE.getId).to.equal(LUX_ID);
+            expect(illuminance.context.deviceId).to.equal(DEVICE_ID);
         });
     });
 

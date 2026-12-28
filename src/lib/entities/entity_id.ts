@@ -156,3 +156,44 @@ export function getEntityType(
 ): string {
     return splitEntityId(entityType, entityId, obj)[0];
 }
+
+/** What {@link getRegistryKey} needs to know of an entity */
+interface EntityWithRegistryKey {
+    entity_id: string;
+    context?: { registryId?: string; id?: string; STATE?: { getId?: string | null } };
+}
+
+/** Separates the ioBroker id in a registry id from what tells apart the entities of that one state. */
+export const REGISTRY_ID_SEPARATOR = '?';
+
+/**
+ * The key an entity is known by in the registry of reserved entity_ids: `${domain}.${stable id}`. It
+ * has to be the same after a restart and must belong to this entity alone, otherwise two entities
+ * get the same reserved entity_id and the second one is dropped as a duplicate of the first.
+ *
+ * The stable id is the state the entity reads, or the ioBroker object it was built from. An entity
+ * that has neither to itself sets `context.registryId`: the buttons of a device are write-only and
+ * all built from the same device object, the keys of a TV even write to one and the same state.
+ *
+ * Deliberately `||`, not `??`: an entity without a readable state can hold `''` in `STATE.getId` (see
+ * BinarySensorEntity), which must not count as an id.
+ *
+ * @param entity - the entity
+ * @param entityId - the entity_id to take the domain from, if it is not the one the entity has now
+ */
+export function getRegistryKey(entity: EntityWithRegistryKey, entityId: string = entity.entity_id): string {
+    const stableId =
+        entity.context?.registryId || entity.context?.STATE?.getId || entity.context?.id || entity.entity_id;
+    return `${entityId.split('.')[0]}.${stableId}`;
+}
+
+/**
+ * The ioBroker id a registry key belongs to, so the reservation can go when that object is gone.
+ *
+ * @param key - a key built by {@link getRegistryKey}
+ * @returns the id, or undefined if the key has none
+ */
+export function getIobIdOfRegistryKey(key: string): string | undefined {
+    const dot = key.indexOf('.');
+    return dot < 0 ? undefined : key.substring(dot + 1).split(REGISTRY_ID_SEPARATOR)[0];
+}

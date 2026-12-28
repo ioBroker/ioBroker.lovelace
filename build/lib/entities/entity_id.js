@@ -18,8 +18,11 @@ var __copyProps = (to, from, except, desc) => {
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var entity_id_exports = {};
 __export(entity_id_exports, {
+  REGISTRY_ID_SEPARATOR: () => REGISTRY_ID_SEPARATOR,
   getEntityId: () => getEntityId,
-  getEntityType: () => getEntityType
+  getEntityType: () => getEntityType,
+  getIobIdOfRegistryKey: () => getIobIdOfRegistryKey,
+  getRegistryKey: () => getRegistryKey
 });
 module.exports = __toCommonJS(entity_id_exports);
 const pinyin = require("pinyin").default;
@@ -97,9 +100,22 @@ function getEntityId(entityType, entityId, obj, roomName, funcName) {
 function getEntityType(entityType, entityId, obj) {
   return splitEntityId(entityType, entityId, obj)[0];
 }
+const REGISTRY_ID_SEPARATOR = "?";
+function getRegistryKey(entity, entityId = entity.entity_id) {
+  var _a, _b, _c, _d;
+  const stableId = ((_a = entity.context) == null ? void 0 : _a.registryId) || ((_c = (_b = entity.context) == null ? void 0 : _b.STATE) == null ? void 0 : _c.getId) || ((_d = entity.context) == null ? void 0 : _d.id) || entity.entity_id;
+  return `${entityId.split(".")[0]}.${stableId}`;
+}
+function getIobIdOfRegistryKey(key) {
+  const dot = key.indexOf(".");
+  return dot < 0 ? void 0 : key.substring(dot + 1).split(REGISTRY_ID_SEPARATOR)[0];
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  REGISTRY_ID_SEPARATOR,
   getEntityId,
-  getEntityType
+  getEntityType,
+  getIobIdOfRegistryKey,
+  getRegistryKey
 });
 //# sourceMappingURL=entity_id.js.map

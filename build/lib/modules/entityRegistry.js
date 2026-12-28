@@ -1,4 +1,5 @@
 "use strict";
+var import_entity_id = require("../entities/entity_id");
 var import_storage = require("./storage");
 class EntityRegistry {
   /**
@@ -14,6 +15,10 @@ class EntityRegistry {
    * their generated entity_ids.
    */
   _iobIdToEntityId = {};
+  /**
+   * The entity categories by the number the list for display refers to them with. Fixed, as in
+   * Home Assistant - it is still written to the storage, because older versions read it from there.
+   */
   _entityCategories = { 0: "config", 1: "diagnostic" };
   adapter;
   entityData;
@@ -51,11 +56,25 @@ class EntityRegistry {
       di: entityWithId.device_id,
       lb: entityWithId.labels || [],
       hb: entityWithId.hidden,
-      ec: entityWithId.entity_category,
+      // the frontend looks the category up in `entity_categories` of the same reply
+      ec: this._entityCategoryIndex(entityWithId.entity_category),
       tk: entityWithId.translation_key,
       pl: entityWithId.platform,
       dp: entityWithId.display_precision
     };
+  }
+  /**
+   * The number a category has in the `entity_categories` the frontend gets with the list for
+   * display. Undefined for an entity without a category.
+   *
+   * @param category - `config` or `diagnostic`
+   */
+  _entityCategoryIndex(category) {
+    if (!category) {
+      return void 0;
+    }
+    const index = Object.keys(this._entityCategories).find((key) => this._entityCategories[Number(key)] === category);
+    return index === void 0 ? void 0 : Number(index);
   }
   /**
    * Create an entity registry entry from an entity.
@@ -77,7 +96,7 @@ class EntityRegistry {
       labels: [],
       disabled_by: null,
       hidden_by: null,
-      entity_category: null,
+      entity_category: entity.context.entityCategory || null,
       has_entity_name: false,
       original_name: (_a = entity.attributes) == null ? void 0 : _a.friendly_name,
       unique_id: entity.context.id,
@@ -195,7 +214,7 @@ class EntityRegistry {
    * @param message - the message from the frontend
    */
   processMessage(ws, message) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c;
     if (message.type === "config/entity_registry/list_for_display") {
       const entities = [];
       for (const entity of this.entityData.entities) {
@@ -295,9 +314,8 @@ class EntityRegistry {
             delete entityWithId.new_entity_id;
             continue;
           }
-          const stableIobId = (_d = (_c = entity.context.STATE) == null ? void 0 : _c.getId) != null ? _d : entity.context.id;
-          const oldKey = `${oldEntityId.split(".")[0]}.${stableIobId}`;
-          const newKey = `${newEntityId.split(".")[0]}.${stableIobId}`;
+          const oldKey = (0, import_entity_id.getRegistryKey)(entity);
+          const newKey = (0, import_entity_id.getRegistryKey)(entity, newEntityId);
           delete this._iobIdToEntityId[oldKey];
           this._iobIdToEntityId[newKey] = newEntityId;
           if (this._entries[oldEntityId]) {
@@ -310,7 +328,7 @@ class EntityRegistry {
           entityWithId.userRenamed = true;
           entity.unregister(newEntityId);
           delete entityWithId.new_entity_id;
-          void ((_e = this.renameEntityIdInConfigs) == null ? void 0 : _e.call(this, oldEntityId, newEntityId));
+          void ((_c = this.renameEntityIdInConfigs) == null ? void 0 : _c.call(this, oldEntityId, newEntityId));
           if (entity.isManual) {
             void this._persistManualEntityRename(entity.context.id, newEntityId);
           }
@@ -351,10 +369,6 @@ class EntityRegistry {
     const native = storage == null ? void 0 : storage.native;
     this._entries = (native == null ? void 0 : native.entries) || {};
     this._iobIdToEntityId = (native == null ? void 0 : native.iobIdToEntityId) || {};
-    this._entityCategories = (native == null ? void 0 : native.entityCategories) || {
-      0: "config",
-      1: "diagnostic"
-    };
   }
   /**
    * Store the entity registry to the ioBroker object database.
@@ -456,12 +470,8 @@ class EntityRegistry {
     };
     const staleReservations = [];
     for (const key of Object.keys(this._iobIdToEntityId)) {
-      const dotIdx = key.indexOf(".");
-      if (dotIdx < 0) {
-        staleReservations.push(key);
-        continue;
-      }
-      if (await objectExists(key.substring(dotIdx + 1)) === false) {
+      const iobId = (0, import_entity_id.getIobIdOfRegistryKey)(key);
+      if (iobId === void 0 || await objectExists(iobId) === false) {
         staleReservations.push(key);
       }
     }

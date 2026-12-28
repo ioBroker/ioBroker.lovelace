@@ -78,6 +78,8 @@ class MediaPlayerEntity extends import_baseEntity.BaseEntity {
     let pauseCommand;
     let playPauseCommand;
     let stopCommand;
+    let playState;
+    let isOff = false;
     let state = controls.states.find((s) => s.id && s.name === "STATE");
     if (state == null ? void 0 : state.id) {
       this.context.STATE.setId = state.id;
@@ -85,12 +87,15 @@ class MediaPlayerEntity extends import_baseEntity.BaseEntity {
       this.context.STATE.getParser = (ent, _attrName, st) => {
         const s = st != null ? st : { val: null };
         if (s.val === true || s.val === 1 || s.val === "play") {
-          ent.state = "playing";
+          playState = "playing";
         } else if (s.val === false || s.val === 0 || s.val === "pause") {
-          ent.state = "paused";
+          playState = "paused";
         } else if (s.val === "stop" || s.val === 2) {
-          ent.state = "idle";
+          playState = "idle";
+        } else {
+          return;
         }
+        ent.state = isOff ? "off" : playState;
       };
       this.context.STATE.historyParser = (_id, val) => {
         if (val === true || val === 1 || val === "play") {
@@ -463,12 +468,17 @@ class MediaPlayerEntity extends import_baseEntity.BaseEntity {
         attribute: "power",
         getId: powerId,
         getParser: (ent, _attr, st) => {
-          const s = st != null ? st : { val: null };
-          if (s.val) {
-            ent.attributes.power = "on";
-          } else {
+          var _a2;
+          const val = (_a2 = st == null ? void 0 : st.val) != null ? _a2 : null;
+          isOff = val !== null && !val;
+          if (isOff) {
             ent.attributes.power = "off";
             ent.state = "off";
+          } else if (val !== null) {
+            ent.attributes.power = "on";
+            if (ent.state === "off" || ent.state === "unknown") {
+              ent.state = playState != null ? playState : "on";
+            }
           }
         }
       });
@@ -476,8 +486,12 @@ class MediaPlayerEntity extends import_baseEntity.BaseEntity {
       this.addID2entity(powerId);
     }
     for (const [name, attr] of [
-      ["ARTIST", "media_artist"],
       ["TITLE", "media_title"],
+      ["ALBUM", "media_album_name"],
+      ["TRACK", "media_track"],
+      // Home Assistant has no attribute for the genre and no card shows one. It is there for
+      // templates and custom cards, under the name the other media attributes suggest.
+      ["GENRE", "media_genre"],
       ["DURATION", "media_duration"],
       ["EPISODE", "media_episode"],
       ["SEASON", "media_season"]
@@ -487,6 +501,19 @@ class MediaPlayerEntity extends import_baseEntity.BaseEntity {
         this.context.ATTRIBUTES.push({ attribute: attr, getId: state.id });
         this.addID2entity(state.id);
       }
+    }
+    state = controls.states.find((s) => s.id && s.name === "ARTIST");
+    if (state == null ? void 0 : state.id) {
+      this.context.ATTRIBUTES.push({
+        attribute: "media_artist",
+        getId: state.id,
+        getParser: (ent, _attr, st) => {
+          var _a2;
+          ent.attributes.media_artist = (_a2 = st == null ? void 0 : st.val) != null ? _a2 : null;
+          ent.attributes.media_content_type = (st == null ? void 0 : st.val) ? "music" : "unknown";
+        }
+      });
+      this.addID2entity(state.id);
     }
     state = controls.states.find((s) => s.id && s.name === "ELAPSED");
     if (state == null ? void 0 : state.id) {

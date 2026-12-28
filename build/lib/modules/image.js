@@ -1,16 +1,45 @@
 "use strict";
 const axios = require("axios");
 const mime = require("mime");
+const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+const IMAGE_TIMEOUT_MS = 2e4;
 class ImageModule {
   adapter;
   entityData;
   getUserIDFromName;
   resolveUser;
+  maxImageBytes;
+  imageTimeoutMs;
   constructor(options) {
+    var _a, _b;
     this.adapter = options.adapter;
     this.entityData = options.entityData;
     this.getUserIDFromName = options.getUserIDFromName;
     this.resolveUser = options.resolveUser;
+    this.maxImageBytes = (_a = options.maxImageBytes) != null ? _a : MAX_IMAGE_BYTES;
+    this.imageTimeoutMs = (_b = options.imageTimeoutMs) != null ? _b : IMAGE_TIMEOUT_MS;
+  }
+  /**
+   * Load a picture from a url. Gives up on one that is too big or takes too long: the url of a
+   * camera can be a stream that never ends, and waiting for its end would fill the memory.
+   *
+   * @param url - where the picture is
+   * @param stateId - the ioBroker state the url comes from, for the error message
+   * @returns the picture
+   */
+  async loadFromUrl(url, stateId) {
+    try {
+      const resp = await axios(url, {
+        responseType: "arraybuffer",
+        maxContentLength: this.maxImageBytes,
+        signal: AbortSignal.timeout(this.imageTimeoutMs)
+      });
+      return Buffer.from(resp.data, "binary");
+    } catch (err) {
+      throw new Error(
+        `Cannot load the picture from the url in ${stateId}: ${(err == null ? void 0 : err.message) || String(err)}. The url has to deliver a single picture over http(s), not a stream.`
+      );
+    }
   }
   /**
    * Express handler for the camera proxy routes. Resolves the image and writes it to the response.
@@ -88,10 +117,10 @@ class ImageModule {
           }
           return { content_type: mimeType || "image/jpeg", content: dataUrl.split(",")[1] };
         } else {
-          const resp = await axios(state.val, { responseType: "arraybuffer" });
+          const picture = await this.loadFromUrl(state.val, id);
           return {
             content_type: (mime.getType || mime.lookup).call(mime, val) || "image/jpeg",
-            content: Buffer.from(resp.data, "binary").toString("base64")
+            content: picture.toString("base64")
           };
         }
       } else {

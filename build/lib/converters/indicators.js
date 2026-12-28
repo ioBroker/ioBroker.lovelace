@@ -22,6 +22,7 @@ __export(indicators_exports, {
   generateBatterySensor: () => generateBatterySensor,
   generateElectricitySensors: () => generateElectricitySensors,
   generateMeasurementSensors: () => generateMeasurementSensors,
+  generateSignalSensor: () => generateSignalSensor,
   processBattery: () => processBattery,
   processError: () => processError,
   processMaintenance: () => processMaintenance,
@@ -36,7 +37,7 @@ function translateLabel(label) {
   const entry = (_a = adapterData.words) == null ? void 0 : _a[label];
   return entry && (entry[adapterData.lang] || entry.en) || label;
 }
-const GENERATED_NAME_TAIL = /^(unreach|unreachable|offline|online|connected|connection|connectivity|reachable|alive|lowbat|lowbattery|batterywarning|battery|bat|warning|error|fault|maintain|maintenance|working|busy|state|value|actual|power|current|voltage|energy|consumption|frequency|level)$/i;
+const GENERATED_NAME_TAIL = /^(unreach|unreachable|offline|online|connected|connection|connectivity|reachable|alive|lowbat|lowbattery|batterywarning|battery|bat|warning|error|fault|maintain|maintenance|working|busy|state|value|actual|power|current|voltage|energy|consumption|frequency|level|illuminance|illumination|brightness|luminance|lux|signal|strength|linkquality|lqi)$/i;
 function isGeneratedName(name) {
   const words = name.split(/[\s._:\-/]+/).filter((w) => w);
   const tail = words[words.length - 1];
@@ -45,7 +46,7 @@ function isGeneratedName(name) {
 function simplifyName(name) {
   return name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
-function derivedName(deviceName, stateObj, label) {
+function derivedName(deviceName, stateObj, label, technical) {
   if (!label || !deviceName) {
     return deviceName;
   }
@@ -55,7 +56,7 @@ function derivedName(deviceName, stateObj, label) {
   }
   const raw = common == null ? void 0 : common.name;
   const own = typeof raw === "object" && raw ? raw[adapterData.lang] || raw.en : raw;
-  if (own && !isGeneratedName(own) && simplifyName(own) !== simplifyName(deviceName)) {
+  if (own && !isGeneratedName(own) && !(technical == null ? void 0 : technical.test(own)) && simplifyName(own) !== simplifyName(deviceName)) {
     return void 0;
   }
   return `${deviceName} ${translateLabel(label)}`;
@@ -171,6 +172,32 @@ function generateBatterySensor(parameters, baseName) {
     "measurement"
   );
 }
+const SIGNAL_STRENGTH_UNITS = /^dBm?$/;
+const RSSI_NAME = /(^|[^a-z])rssi([^a-z]|$)/i;
+function generateSignalSensor(parameters, baseName) {
+  var _a, _b;
+  const state = parameters.controls.states.find((s) => s.id && s.name === "RSSI");
+  if (!(state == null ? void 0 : state.id)) {
+    return null;
+  }
+  const entity = import_sensorEntity.SensorEntity.electricity(
+    state.id,
+    derivedName(parameters.friendlyName || baseName, (_a = parameters.objects) == null ? void 0 : _a[state.id], "Signal strength", RSSI_NAME),
+    parameters.room,
+    parameters.func,
+    (_b = parameters.objects) == null ? void 0 : _b[state.id],
+    `sensor.${baseName}_signal_strength`,
+    "signal_strength",
+    "dBm",
+    "measurement"
+  );
+  if (!SIGNAL_STRENGTH_UNITS.test(String(entity.attributes.unit_of_measurement))) {
+    delete entity.attributes.device_class;
+    entity.attributes.icon = "mdi:wifi";
+  }
+  entity.context.entityCategory = "diagnostic";
+  return entity;
+}
 function makeIndicator(parameters, stateName, iobType, deviceClass, inverted = false, label) {
   const state = parameters.controls.states.find((s) => s.id && s.name === stateName);
   if (!(state == null ? void 0 : state.id)) {
@@ -222,6 +249,7 @@ function processWorking(parameters, label) {
   generateBatterySensor,
   generateElectricitySensors,
   generateMeasurementSensors,
+  generateSignalSensor,
   processBattery,
   processError,
   processMaintenance,

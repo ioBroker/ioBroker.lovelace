@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../../src/lib/converters/select.ts"],
+  "sourcesContent": ["import { Types } from '@iobroker/type-detector';\nimport Converter, { type ConverterParameters, type ioBrokerEntity } from './converter';\nimport { SelectEntity } from '../entities/selectEntity';\n\n/** Converter for the `modeSelect` device type (type-detector 6.3): a choice between the modes of a device. */\nexport class SelectConverter extends Converter {\n    /** @inheritdoc */\n    static convertEntities(params: ConverterParameters): ioBrokerEntity[] {\n        const { states } = params.controls;\n        const setId = states.find(s => s.id && s.name === 'SET')?.id;\n        if (!setId) {\n            return [];\n        }\n        const getId = states.find(s => s.id && s.name === 'ACTUAL')?.id;\n        return [new SelectEntity(params, { setId, getId, name: params.friendlyName })];\n    }\n}\n\nConverter.converters[Types.modeSelect] = SelectConverter;\n"],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA,2BAAsB;AACtB,uBAAyE;AACzE,0BAA6B;AAGtB,MAAM,wBAAwB,iBAAAA,QAAU;AAAA;AAAA,EAE3C,OAAO,gBAAgB,QAA+C;AAP1E;AAQQ,UAAM,EAAE,OAAO,IAAI,OAAO;AAC1B,UAAM,SAAQ,YAAO,KAAK,OAAK,EAAE,MAAM,EAAE,SAAS,KAAK,MAAzC,mBAA4C;AAC1D,QAAI,CAAC,OAAO;AACR,aAAO,CAAC;AAAA,IACZ;AACA,UAAM,SAAQ,YAAO,KAAK,OAAK,EAAE,MAAM,EAAE,SAAS,QAAQ,MAA5C,mBAA+C;AAC7D,WAAO,CAAC,IAAI,iCAAa,QAAQ,EAAE,OAAO,OAAO,MAAM,OAAO,aAAa,CAAC,CAAC;AAAA,EACjF;AACJ;AAEA,iBAAAA,QAAU,WAAW,2BAAM,UAAU,IAAI;",
+  "names": ["Converter"]
+}

@@ -262,6 +262,17 @@ export class BaseEntity {
 
         // --- Set by converters or _processEntities() ---
         iobType?: string;
+        /**
+         * What the entity is known by in the registry of reserved entity_ids, for an entity that has
+         * neither a state it reads nor an ioBroker object to itself (see `getRegistryKey`).
+         */
+        registryId?: string;
+        /**
+         * Home Assistant's entity category: `config` for a setting of a device, `diagnostic` for a
+         * value that only says how the device is doing. The frontend keeps both out of the dashboards
+         * it generates and lists them apart on the page of the device.
+         */
+        entityCategory?: 'config' | 'diagnostic';
         STATE: EntityState;
         COMMANDS: EntityCommand[];
         ATTRIBUTES: EntityAttribute[];

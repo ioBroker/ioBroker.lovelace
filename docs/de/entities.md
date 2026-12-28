@@ -232,6 +232,15 @@ ioBroker-Geräte: Fensterkippung (`windowTilt`), Feuchtigkeit (`humidity`), Temp
 
 Obwohl Sensoren meist nur aus einem ioBroker-State bestehen (manuelle Konfiguration also möglich wäre), empfiehlt sich die automatische Erkennung, da dann `device_class` richtig gefüllt wird und Lovelace z. B. das richtige Icon und die richtige Einheit setzt.
 
+Jedes Gerät, egal welchen Typs, das meldet, wie gut es empfangen wird (Rolle `value.rssi`), bekommt zusätzlich einen `sensor` für die Signalstärke, z. B. `sensor.kuechen_steckdose_signal_strength`. Das ist eine *Diagnose*-Entität: Sie gehört zum Gerät und lässt sich in jeder Karte verwenden, die von Lovelace selbst erzeugten Dashboards lassen sie aber weg.
+
+### Mediaplayer
+Domain: `media_player`
+
+ioBroker-Geräte: Mediaplayer (`mediaPlayer`), Fernseher (`tv`).
+
+Neben der Steuerung trägt der Player, was gerade läuft: Titel, Interpret, Album (`media_album_name`), Titelnummer (`media_track`), Cover, Dauer und Position. Solange es einen Interpreten gibt, zeigen die Karten ihn unter dem Titel an. Für das Genre hat Home Assistant keinen Platz; es steht als Attribut `media_genre` für Templates und Custom Cards bereit.
+
 ### Klima
 Domain: `climate`
 
@@ -243,6 +252,26 @@ Die Temperatur wird in Lovelace über einen runden Slider gesteuert. Darunter gi
 
 ![Clima More Info](media/climate-entity-full-moreinfo.JPG)
 ![Clima Attributes](media/climate-entity-full-attributes.JPG)
+
+### Kamera
+Domain: `camera`
+
+ioBroker-Geräte: Kamera (`camera`), Bild (`image`).
+
+Die Kamera zeigt das Bild hinter der URL des Geräts (Rolle `link.camera`). Es ist ein Standbild, das das Frontend regelmäßig neu lädt; die URL muss eine `http(s)`-Adresse sein, die ein einzelnes Bild liefert. Für Video / Live-Streams siehe [Funktionen → Video](features.md#video--live-stream-anzeigen).
+
+Ein Kamera-Gerät kann viel mehr als ein Bild zeigen, und jeder seiner States wird eine eigene Entität. Alle tragen den Namen der Kamera und gehören zu ihrem Gerät:
+
+| States des Geräts | Entität |
+|---|---|
+| Privatsphäre, Aufnahme, HDR, Nachtmodus, Autofokus, Spiegeln, LED, Stummschalten, … (`switch.camera.*`) | `switch` |
+| Nachtsicht, LED-Helligkeit, Preset, … (`level.camera.*`) mit festen Werten | `select` |
+| Schwenken, Neigen, Zoom, Drehung, Lautstärke, … (`level.camera.*`) | `number` |
+| Bildrate (`value.camera.framerate`) | `sensor` |
+| Klingel (`button.press.doorbell`), Bewegungszonen (`sensor.motion.zone`), Privatsphäre-Blende (`indicator.camera.privacy`) | `binary_sensor` |
+| Schnappschuss (`button.camera.snapshot`) | `button` |
+
+Ein `level.camera.*`-State wird ein `select`, wenn sein Objekt die Werte in `common.states` aufzählt, sonst eine `number` mit dem Bereich (`min`, `max`, `step`) des Objekts. Die Einstellungen für Bild, Ton und LED (HDR, Spiegeln, Nachtsicht, Lautstärke, …) sind *Konfigurations*-Entitäten, die Bildrate ist eine *Diagnose*-Entität: Die von Lovelace selbst erzeugten Dashboards lassen sie weg, damit eine Kamera eine Ansicht nicht mit zwei Dutzend Schaltern füllt. In jeder Karte lassen sie sich wie gewohnt verwenden. Der Bewegungsmelder einer Kamera (`sensor.motion`) ist ein `binary_sensor` wie bei jedem Bewegungsmelder.
 
 ## Besondere Entitäten
 

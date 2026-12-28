@@ -1,0 +1,61 @@
+{
+    "adapter.0.binary_sensor.presence.radar": {
+        "type": "device",
+        "common": {
+            "name": "Presence Radar Hallway"
+        },
+        "native": {},
+        "from": "system.adapter.zigbee.0",
+        "user": "system.user.admin",
+        "ts": 1621956370203,
+        "_id": "adapter.0.binary_sensor.presence.radar",
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator"
+        }
+    },
+    "adapter.0.binary_sensor.presence.radar.presence": {
+        "type": "state",
+        "common": {
+            "name": "Presence Radar Hallway Presence",
+            "type": "boolean",
+            "read": true,
+            "write": false,
+            "role": "sensor.presence"
+        },
+        "native": {},
+        "from": "system.adapter.zigbee.0",
+        "user": "system.user.admin",
+        "ts": 1621956370203,
+        "_id": "adapter.0.binary_sensor.presence.radar.presence",
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    },
+    "adapter.0.binary_sensor.presence.radar.illuminance": {
+        "type": "state",
+        "common": {
+            "name": "Presence Radar Hallway Illuminance",
+            "type": "number",
+            "unit": "lux",
+            "read": true,
+            "write": false,
+            "role": "value.brightness"
+        },
+        "native": {},
+        "from": "system.adapter.zigbee.0",
+        "user": "system.user.admin",
+        "ts": 1621956370203,
+        "_id": "adapter.0.binary_sensor.presence.radar.illuminance",
+        "acl": {
+            "object": 1636,
+            "owner": "system.user.admin",
+            "ownerGroup": "system.group.administrator",
+            "state": 1636
+        }
+    }
+}

@@ -5,6 +5,7 @@ import { EXIT_CODES } from '@iobroker/adapter-core';
 import { handleAutoEntitiesCard } from './modules/autoEntities';
 import * as utils from './entities/utils';
 import { BaseEntity } from './entities/baseEntity';
+import { getRegistryKey } from './entities/entity_id';
 import { getFriendlyName } from './entities/friendly_name';
 import { applyImageAttributes } from './entities/imageEntity';
 import { computeSunState } from './sun';
@@ -3251,9 +3252,7 @@ class WebServer {
             entityData.autoEntityIdFormat = format;
         }
         entityData.autoEntityIdFormat = entityData.autoEntityIdFormat || 'name';
-        // Registry key, replicating Converter._registryKey: `${type}.${STATE.getId ?? context.id}`.
-        const keyOf = (e: any): string =>
-            `${String(e.entity_id).split('.')[0]}.${e.context?.STATE?.getId ?? e.context?.id}`;
+        const keyOf = (e: any): string => getRegistryKey(e);
 
         // Snapshot old ids of regenerate-able entities and collect protected (user-customized) ones.
         const oldKeyToId: Record<string, string> = {};

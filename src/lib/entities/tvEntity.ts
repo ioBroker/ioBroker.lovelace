@@ -1,5 +1,6 @@
 import { TV_APPS, TV_INPUTS, TV_KEYS } from '@iobroker/type-detector';
 import { BaseEntity, type EntityCommand, type ServiceCallData } from './baseEntity';
+import { REGISTRY_ID_SEPARATOR } from './entity_id';
 import { MediaPlayerEntity } from './mediaPlayerEntity';
 import { SelectEntity, optionsOfState } from './selectEntity';
 import { normalizeStates } from '../statesMap';
@@ -237,6 +238,8 @@ export class TvKeyEntity extends BaseEntity {
         // a key is write-only (`noSubscribe` in the pattern), so there is nothing to read
         this.context.STATE.getId = null;
         this.context.STATE.setId = keyId;
+        // every key writes to the same state, so the key itself has to tell them apart
+        this.context.registryId = `${keyId}${REGISTRY_ID_SEPARATOR}${key}`;
         this.state = 'unknown';
         this.attributes.icon = iconOfKey(key);
         this.context.COMMANDS = [{ service: 'press', setId: keyId, val: key, parseCommand: writeValue(key) }];

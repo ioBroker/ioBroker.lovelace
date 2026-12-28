@@ -1,5 +1,11 @@
 import { expect } from 'chai';
-import { generateElectricitySensors, generateBatterySensor, connectivityIndicator, processBattery } from './indicators';
+import {
+    generateElectricitySensors,
+    generateBatterySensor,
+    generateSignalSensor,
+    connectivityIndicator,
+    processBattery,
+} from './indicators';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const entityData = require('../../../lib/dataSingleton');
@@ -76,6 +82,55 @@ describe('converters/indicators generateBatterySensor', function () {
     it('returns null without a BATTERY state (LOWBAT alone is the separate warning indicator)', function () {
         const res = generateBatterySensor(makeParams([{ id: 'x.lowbat', name: 'LOWBAT' }], {}, 'X'), 'x');
         expect(res).to.equal(null);
+    });
+});
+
+describe('converters/indicators generateSignalSensor', function () {
+    it('creates a diagnostic signal strength sensor from the RSSI state (value.rssi, dBm)', function () {
+        const objects = {
+            'hm.0.dev.0.RSSI_DEVICE': {
+                _id: 'hm.0.dev.0.RSSI_DEVICE',
+                common: { name: 'Dev:0.RSSI_DEVICE', unit: 'dBm' },
+            },
+        };
+        const sensor = generateSignalSensor(
+            makeParams([{ id: 'hm.0.dev.0.RSSI_DEVICE', name: 'RSSI' }], objects, 'Fire alarm'),
+            'fire_alarm',
+        )!;
+
+        expect(sensor.entity_id).to.equal('sensor.fire_alarm_signal_strength');
+        expect(sensor.attributes.friendly_name).to.equal('Fire alarm Signal strength');
+        expect(sensor.attributes.device_class).to.equal('signal_strength');
+        expect(sensor.attributes.unit_of_measurement).to.equal('dBm');
+        expect(sensor.attributes.state_class).to.equal('measurement');
+        expect(sensor.context.STATE.getId).to.equal('hm.0.dev.0.RSSI_DEVICE');
+        expect(sensor.context.entityCategory).to.equal('diagnostic');
+    });
+
+    it('assumes dBm when the object has no unit', function () {
+        const objects = { 'a.rssi': { _id: 'a.rssi', common: { name: 'rssi' } } };
+        const sensor = generateSignalSensor(makeParams([{ id: 'a.rssi', name: 'RSSI' }], objects, 'A'), 'a')!;
+        expect(sensor.attributes.unit_of_measurement).to.equal('dBm');
+        expect(sensor.attributes.device_class).to.equal('signal_strength');
+    });
+
+    it('keeps a unit Home Assistant has no signal strength for, without the device class', function () {
+        const objects = { 'a.rssi': { _id: 'a.rssi', common: { name: 'rssi', unit: '%' } } };
+        const sensor = generateSignalSensor(makeParams([{ id: 'a.rssi', name: 'RSSI' }], objects, 'A'), 'a')!;
+        expect(sensor.attributes.unit_of_measurement).to.equal('%');
+        expect(sensor.attributes.device_class).to.be.undefined;
+        expect(sensor.attributes.icon).to.equal('mdi:wifi');
+        expect(sensor.context.entityCategory).to.equal('diagnostic');
+    });
+
+    it('keeps a name the user gave the state', function () {
+        const objects = { 'a.rssi': { _id: 'a.rssi', common: { name: 'Empfang Keller', unit: 'dBm' } } };
+        const sensor = generateSignalSensor(makeParams([{ id: 'a.rssi', name: 'RSSI' }], objects, 'A'), 'a')!;
+        expect(sensor.attributes.friendly_name).to.equal('Empfang Keller');
+    });
+
+    it('returns null without an RSSI state', function () {
+        expect(generateSignalSensor(makeParams([{ id: 'x.bat', name: 'BATTERY' }], {}, 'X'), 'x')).to.equal(null);
     });
 });
 

@@ -2,27 +2,66 @@ import { Types } from '@iobroker/type-detector';
 import { Converter } from './converter';
 import type { ConverterParameters, ioBrokerEntity } from './converter';
 import { BinarySensorEntity, invertBinaryState } from '../entities/binarySensorEntity';
+import { generateMeasurementSensors, type Measurement } from './indicators';
 
 // Re-export indicator functions so callers importing from binary_sensor still work.
 export { processBattery, connectivityIndicator, processError, processMaintenance, processWorking } from './indicators';
 
+/** The brightness many motion and presence sensors measure as well; the type-detector calls it SECOND. */
+const ILLUMINANCE: Measurement = {
+    state: 'SECOND',
+    suffix: 'illuminance',
+    label: 'Illuminance',
+    deviceClass: 'illuminance',
+    unit: 'lx',
+};
+
 /**
- * Create a motion binary_sensor entity.
+ * Add the brightness a motion or presence sensor measures as a `sensor` of its own: the type-detector
+ * makes it part of the device, so nothing else turns it into an entity.
+ *
+ * @param parameters - conversion parameters
+ * @param sensor - the motion or presence entity of the device
+ * @returns the entity, followed by its illuminance sensor if the device has one
+ */
+function withIlluminance(parameters: ConverterParameters, sensor: BinarySensorEntity): ioBrokerEntity[] {
+    const baseName = sensor.entity_id.split('.')[1];
+    const illuminance = generateMeasurementSensors(
+        { ...parameters, friendlyName: String(sensor.attributes.friendly_name || baseName) },
+        [ILLUMINANCE],
+        baseName,
+    );
+    for (const entity of illuminance) {
+        // one device in the device registry, not a second one for the brightness
+        entity.context.deviceId = sensor.context.deviceId;
+    }
+    return [sensor, ...illuminance];
+}
+
+/**
+ * Create a motion binary_sensor entity, and a sensor for the brightness if the device measures it.
  *
  * @param parameters - conversion parameters
  */
 export function processMotion(parameters: ConverterParameters): ioBrokerEntity[] {
-    return [new BinarySensorEntity(parameters, { deviceClass: 'motion', icon: 'mdi:motion-sensor' })];
+    return withIlluminance(
+        parameters,
+        new BinarySensorEntity(parameters, { deviceClass: 'motion', icon: 'mdi:motion-sensor' }),
+    );
 }
 
 /**
- * Create a presence binary_sensor entity (type-detector 6.4: a radar sensor that also sees a person sitting still).
+ * Create a presence binary_sensor entity (type-detector 6.4: a radar sensor that also sees a person sitting still),
+ * and a sensor for the brightness if the device measures it.
  * Home Assistant calls it `occupancy`; its `presence` is somebody being at home.
  *
  * @param parameters - conversion parameters
  */
 export function processPresence(parameters: ConverterParameters): ioBrokerEntity[] {
-    return [new BinarySensorEntity(parameters, { deviceClass: 'occupancy', icon: 'mdi:account-eye' })];
+    return withIlluminance(
+        parameters,
+        new BinarySensorEntity(parameters, { deviceClass: 'occupancy', icon: 'mdi:account-eye' }),
+    );
 }
 
 /**

@@ -34,6 +34,14 @@ type ResolveUserFn = (opts: {
 }) => string | undefined;
 
 /**
+ * A picture is loaded as a whole before it is passed on. A url that delivers a stream instead (the
+ * MJPEG stream of a camera) never ends, so loading stops at this size ...
+ */
+const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+/** ... or after this time, whatever comes first. */
+const IMAGE_TIMEOUT_MS = 20_000;
+
+/**
  * Serves images referenced by entities (camera snapshots, weather icons, picture entities). Reads
  * the image from the entity's ioBroker state (data-URL, http(s) URL, or ioBroker file), or directly
  * from an `/adapter/...` file URL, and returns it base64-encoded. Also backs the camera proxy HTTP
@@ -44,17 +52,49 @@ class ImageModule {
     private entityData: EntityData;
     private getUserIDFromName: (name: unknown) => unknown;
     private resolveUser: ResolveUserFn;
+    private maxImageBytes: number;
+    private imageTimeoutMs: number;
 
     constructor(options: {
         adapter: ioBroker.Adapter;
         entityData: EntityData;
         getUserIDFromName: (name: unknown) => unknown;
         resolveUser: ResolveUserFn;
+        /** how big a picture loaded from a url may be, 32 MiB by default */
+        maxImageBytes?: number;
+        /** how long loading a picture from a url may take, 20 seconds by default */
+        imageTimeoutMs?: number;
     }) {
         this.adapter = options.adapter;
         this.entityData = options.entityData;
         this.getUserIDFromName = options.getUserIDFromName;
         this.resolveUser = options.resolveUser;
+        this.maxImageBytes = options.maxImageBytes ?? MAX_IMAGE_BYTES;
+        this.imageTimeoutMs = options.imageTimeoutMs ?? IMAGE_TIMEOUT_MS;
+    }
+
+    /**
+     * Load a picture from a url. Gives up on one that is too big or takes too long: the url of a
+     * camera can be a stream that never ends, and waiting for its end would fill the memory.
+     *
+     * @param url - where the picture is
+     * @param stateId - the ioBroker state the url comes from, for the error message
+     * @returns the picture
+     */
+    private async loadFromUrl(url: string, stateId: string): Promise<Buffer> {
+        try {
+            const resp = await axios(url, {
+                responseType: 'arraybuffer',
+                maxContentLength: this.maxImageBytes,
+                signal: AbortSignal.timeout(this.imageTimeoutMs),
+            });
+            return Buffer.from(resp.data, 'binary');
+        } catch (err: any) {
+            throw new Error(
+                `Cannot load the picture from the url in ${stateId}: ${err?.message || String(err)}. ` +
+                    'The url has to deliver a single picture over http(s), not a stream.',
+            );
+        }
     }
 
     /**
@@ -142,10 +182,10 @@ class ImageModule {
                     }
                     return { content_type: mimeType || 'image/jpeg', content: dataUrl.split(',')[1] };
                 } else {
-                    const resp = await axios(state.val, { responseType: 'arraybuffer' });
+                    const picture = await this.loadFromUrl(state.val, id);
                     return {
                         content_type: (mime.getType || mime.lookup).call(mime, val) || 'image/jpeg',
-                        content: Buffer.from(resp.data, 'binary').toString('base64'),
+                        content: picture.toString('base64'),
                     };
                 }
             } else {

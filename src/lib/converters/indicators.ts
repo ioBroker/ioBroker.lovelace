@@ -26,7 +26,7 @@ function translateLabel(label: string): string {
  * batteryWarning". A name whose last word is none of these is the user's own wording and is kept.
  */
 const GENERATED_NAME_TAIL =
-    /^(unreach|unreachable|offline|online|connected|connection|connectivity|reachable|alive|lowbat|lowbattery|batterywarning|battery|bat|warning|error|fault|maintain|maintenance|working|busy|state|value|actual|power|current|voltage|energy|consumption|frequency|level)$/i;
+    /^(unreach|unreachable|offline|online|connected|connection|connectivity|reachable|alive|lowbat|lowbattery|batterywarning|battery|bat|warning|error|fault|maintain|maintenance|working|busy|state|value|actual|power|current|voltage|energy|consumption|frequency|level|illuminance|illumination|brightness|luminance|lux|signal|strength|linkquality|lqi)$/i;
 
 /**
  * Whether a name looks like the one an adapter generates for a state, as opposed to a name the user
@@ -60,11 +60,13 @@ function simplifyName(name: string): string {
  * @param deviceName - the name of the device the entity belongs to
  * @param stateObj - the ioBroker object of the state behind the entity
  * @param label - what the entity is, e.g. 'Connectivity'
+ * @param technical - a name that matches this is one an adapter generated, whatever its last word is
  */
 function derivedName(
     deviceName: string | undefined,
     stateObj: ioBroker.Object | undefined,
     label?: string,
+    technical?: RegExp,
 ): string | undefined {
     if (!label || !deviceName) {
         return deviceName;
@@ -80,7 +82,7 @@ function derivedName(
             : raw;
     // A state named exactly like its device (ioBroker.devices does that) says nothing about what
     // the state is, so it gets the label as well.
-    if (own && !isGeneratedName(own) && simplifyName(own) !== simplifyName(deviceName)) {
+    if (own && !isGeneratedName(own) && !technical?.test(own) && simplifyName(own) !== simplifyName(deviceName)) {
         return undefined;
     }
     return `${deviceName} ${translateLabel(label)}`;
@@ -257,6 +259,52 @@ export function generateBatterySensor(parameters: ConverterParameters, baseName:
         '%',
         'measurement',
     );
+}
+
+/** The units Home Assistant knows for the device class `signal_strength`. */
+const SIGNAL_STRENGTH_UNITS = /^dBm?$/;
+
+/**
+ * Nobody calls a state "RSSI" in a name of their own, while adapters put it anywhere in the name:
+ * HomeMatic has "Fire alarm:0.RSSI_DEVICE" and "Fire alarm:0.RSSI_PEER".
+ */
+const RSSI_NAME = /(^|[^a-z])rssi([^a-z]|$)/i;
+
+/**
+ * Build a sensor entity for a device's optional RSSI state (role `value.rssi`) - how well the
+ * device is received, which nearly every device type can expose.
+ *
+ * It is a diagnostic entity, as in Home Assistant: it says how the device is doing and not what
+ * the device measures, so the frontend keeps it out of the dashboards it generates.
+ *
+ * @param parameters - converter parameters (controls.states is searched for the RSSI state)
+ * @param baseName - the local part of the main entity's entity_id (used for the sensor id/name)
+ * @returns the created sensor, or null when the device has no RSSI state
+ */
+export function generateSignalSensor(parameters: ConverterParameters, baseName: string): SensorEntity | null {
+    const state = parameters.controls.states.find(s => s.id && s.name === 'RSSI');
+    if (!state?.id) {
+        return null;
+    }
+    const entity = SensorEntity.electricity(
+        state.id,
+        derivedName(parameters.friendlyName || baseName, parameters.objects?.[state.id], 'Signal strength', RSSI_NAME),
+        parameters.room,
+        parameters.func,
+        parameters.objects?.[state.id],
+        `sensor.${baseName}_signal_strength`,
+        'signal_strength',
+        'dBm',
+        'measurement',
+    );
+    // Some adapters report percent or a quality figure under this role. Home Assistant has no
+    // device class for that, and the wrong one would promise a unit the value does not have.
+    if (!SIGNAL_STRENGTH_UNITS.test(String(entity.attributes.unit_of_measurement))) {
+        delete entity.attributes.device_class;
+        entity.attributes.icon = 'mdi:wifi';
+    }
+    entity.context.entityCategory = 'diagnostic';
+    return entity;
 }
 
 /**

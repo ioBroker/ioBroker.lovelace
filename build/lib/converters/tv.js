@@ -36,7 +36,7 @@ var import_type_detector = require("@iobroker/type-detector");
 var import_converter = __toESM(require("./converter"));
 var import_switchEntity = require("../entities/switchEntity");
 var import_tvEntity = require("../entities/tvEntity");
-var import_entity_id = require("../entities/entity_id");
+var import_mediaButtonEntity = require("../entities/mediaButtonEntity");
 const adapterData = require("../../../lib/dataSingleton");
 const NAVIGATION_KEYS = [
   "UP",
@@ -62,10 +62,6 @@ function keysToCreate(setting, supported) {
   }
   return supported.filter((entry) => NAVIGATION_KEYS.includes(entry.key));
 }
-function tvBaseName(params) {
-  var _a, _b, _c;
-  return (params.forcedEntityId || (0, import_entity_id.getEntityId)("media_player", null, (_a = params.objects) == null ? void 0 : _a[params.id], (_b = params.room) == null ? void 0 : _b._id, (_c = params.func) == null ? void 0 : _c._id)).split(".")[1];
-}
 function keySuffix(key) {
   return key.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 }
@@ -76,7 +72,7 @@ class TvConverter extends import_converter.default {
     const { controls, objects, friendlyName } = params;
     const tv = new import_tvEntity.TvEntity(params);
     const entities = [tv];
-    const baseName = tvBaseName(params);
+    const baseName = (0, import_mediaButtonEntity.playerBaseName)(params);
     const name = tv.attributes.friendly_name || friendlyName || baseName;
     const app = controls.states.find((s) => s.id && s.name === "APP");
     if (app == null ? void 0 : app.id) {
@@ -96,20 +92,18 @@ class TvConverter extends import_converter.default {
         })
       );
     }
+    const buttons = (0, import_mediaButtonEntity.mediaButtons)(params, name);
+    entities.push(...buttons);
+    const taken = new Set(buttons.map((button) => button.entity_id));
     const key = controls.states.find((s) => s.id && s.name === "KEY");
     if (key == null ? void 0 : key.id) {
       const setting = (_b = (_a = adapterData.adapter) == null ? void 0 : _a.config) == null ? void 0 : _b.tvKeyButtons;
       const keys = keysToCreate(setting != null ? setting : "navigation", (0, import_tvEntity.keysOfTv)(objects[key.id]));
       for (const entry of keys) {
-        entities.push(
-          new import_tvEntity.TvKeyEntity(
-            params,
-            key.id,
-            entry.key,
-            `${name} ${entry.label}`,
-            `button.${baseName}_${keySuffix(entry.key)}`
-          )
-        );
+        const entityId = `button.${baseName}_${keySuffix(entry.key)}`;
+        if (!taken.has(entityId)) {
+          entities.push(new import_tvEntity.TvKeyEntity(params, key.id, entry.key, `${name} ${entry.label}`, entityId));
+        }
       }
     }
     return entities;

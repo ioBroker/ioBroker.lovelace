@@ -132,6 +132,10 @@ class Converter {
       if (batterySensor) {
         extraSensors.push(batterySensor);
       }
+      const signalSensor = (0, import_indicators.generateSignalSensor)(named, baseName);
+      if (signalSensor) {
+        extraSensors.push(signalSensor);
+      }
       for (const sensor of extraSensors) {
         sensor.context.deviceId = mainEntity.context.id;
       }
@@ -190,26 +194,13 @@ class Converter {
     }
   }
   /**
-   * Build the registry composite key for an entity:
-   * `${entityType}.${STATE.getId || context.id || entity.entity_id}`.
-   * Works before or after the context.id rewrite step.
-   *
-   * Deliberately uses `||`, not `??`: a type without its own readable state (e.g.
-   * `buttonSensor`, which has no ACTUAL/ON_ACTUAL) leaves `STATE.getId` as `''` (see
-   * BinarySensorEntity's constructor), not `null`/`undefined` - `??` would treat that empty
-   * string as "present" and skip the `context.id` fallback. Every such entity would then
-   * collapse onto the SAME key (`"binary_sensor."`), so they'd overwrite each other's
-   * reservation and each subsequent collision would resolve against whichever entity_id the
-   * previous one just wrote - producing an ever-growing chain of concatenated device names,
-   * all within a single run (no restart or persisted state required to reproduce it).
+   * The registry key of an entity, see {@link getRegistryKey}. Works before or after the
+   * context.id rewrite step.
    *
    * @param entity - entity to derive the key for
    */
   static _registryKey(entity) {
-    var _a;
-    const type = entity.entity_id.split(".")[0];
-    const stableId = ((_a = entity.context.STATE) == null ? void 0 : _a.getId) || entity.context.id || entity.entity_id;
-    return `${type}.${stableId}`;
+    return (0, import_entity_id.getRegistryKey)(entity);
   }
   /**
    * Generate a deterministic, non-colliding entity_id for an entity that clashes
