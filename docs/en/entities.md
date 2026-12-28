@@ -234,6 +234,8 @@ Although sensors usually consist of a single ioBroker state (so manual configura
 
 A device of any type that reports how well it is received (role `value.rssi`) additionally gets a `sensor` for its signal strength, e.g. `sensor.kitchen_plug_signal_strength`. It is a *diagnostic* entity: it belongs to the device and can be used in every card, but the dashboards Lovelace generates on its own leave it out.
 
+The same goes for what a device reports about itself: the battery level (`sensor.<device>_battery`) and the `binary_sensor`s for low battery, reachability, errors, maintenance and "working" are diagnostic entities, too.
+
 ### Media player
 Domain: `media_player`
 

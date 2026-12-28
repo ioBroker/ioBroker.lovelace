@@ -248,7 +248,7 @@ export function generateBatterySensor(parameters: ConverterParameters, baseName:
     if (!state?.id) {
         return null;
     }
-    return SensorEntity.electricity(
+    const entity = SensorEntity.electricity(
         state.id,
         derivedName(parameters.friendlyName || baseName, parameters.objects?.[state.id], 'Battery'),
         parameters.room,
@@ -259,6 +259,9 @@ export function generateBatterySensor(parameters: ConverterParameters, baseName:
         '%',
         'measurement',
     );
+    // how the device is doing, not what it measures - as in Home Assistant
+    entity.context.entityCategory = 'diagnostic';
+    return entity;
 }
 
 /** The units Home Assistant knows for the device class `signal_strength`. */
@@ -311,6 +314,10 @@ export function generateSignalSensor(parameters: ConverterParameters, baseName: 
  * Build a binary_sensor indicator entity from a state name in controls.states.
  * Returns null when no matching state is found.
  *
+ * An indicator says how the device is doing and not what the device is for, so it is a diagnostic
+ * entity: the frontend keeps it out of the dashboards it generates and lists it apart on the page
+ * of the device.
+ *
  * @param parameters - converter parameters (controls.states is searched for `stateName`)
  * @param stateName - name of the indicator state (e.g. 'LOWBAT', 'ERROR')
  * @param iobType - tag stored on context.iobType (mirrors the state name in most cases)
@@ -331,7 +338,7 @@ function makeIndicator(
         return null;
     }
     const sourceObj = parameters.objects[state.id];
-    return new BinarySensorEntity(
+    const entity = new BinarySensorEntity(
         { ...parameters, friendlyName: derivedName(parameters.friendlyName, sourceObj, label) },
         {
             stateId: state.id,
@@ -341,6 +348,8 @@ function makeIndicator(
             inverted,
         },
     );
+    entity.context.entityCategory = 'diagnostic';
+    return entity;
 }
 
 /**
@@ -364,7 +373,7 @@ export function connectivityIndicator(parameters: ConverterParameters, label?: s
     const offlineState = parameters.controls.states.find(s => s.id && (s.name === 'UNREACH' || s.name === 'OFFLINE'));
     if (offlineState?.id) {
         const sourceObj = parameters.objects[offlineState.id];
-        return new BinarySensorEntity(
+        const entity = new BinarySensorEntity(
             { ...parameters, friendlyName: derivedName(parameters.friendlyName, sourceObj, label) },
             {
                 stateId: offlineState.id,
@@ -373,6 +382,8 @@ export function connectivityIndicator(parameters: ConverterParameters, label?: s
                 inverted: true,
             },
         );
+        entity.context.entityCategory = 'diagnostic';
+        return entity;
     }
     return makeIndicator(parameters, 'CONNECTED', 'CONNECTED', 'connectivity', false, label);
 }

@@ -234,6 +234,8 @@ Obwohl Sensoren meist nur aus einem ioBroker-State bestehen (manuelle Konfigurat
 
 Jedes Gerät, egal welchen Typs, das meldet, wie gut es empfangen wird (Rolle `value.rssi`), bekommt zusätzlich einen `sensor` für die Signalstärke, z. B. `sensor.kuechen_steckdose_signal_strength`. Das ist eine *Diagnose*-Entität: Sie gehört zum Gerät und lässt sich in jeder Karte verwenden, die von Lovelace selbst erzeugten Dashboards lassen sie aber weg.
 
+Dasselbe gilt für alles, was ein Gerät über sich selbst meldet: Der Batteriestand (`sensor.<gerät>_battery`) und die `binary_sensor` für schwache Batterie, Erreichbarkeit, Fehler, Wartung und „arbeitet“ sind ebenfalls Diagnose-Entitäten.
+
 ### Mediaplayer
 Domain: `media_player`
 

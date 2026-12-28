@@ -1,10 +1,13 @@
 import { expect } from 'chai';
 import {
-    generateElectricitySensors,
-    generateBatterySensor,
-    generateSignalSensor,
     connectivityIndicator,
+    generateBatterySensor,
+    generateElectricitySensors,
+    generateSignalSensor,
     processBattery,
+    processError,
+    processMaintenance,
+    processWorking,
 } from './indicators';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -131,6 +134,36 @@ describe('converters/indicators generateSignalSensor', function () {
 
     it('returns null without an RSSI state', function () {
         expect(generateSignalSensor(makeParams([{ id: 'x.bat', name: 'BATTERY' }], {}, 'X'), 'x')).to.equal(null);
+    });
+});
+
+describe('converters/indicators entity category', function () {
+    it('says how the device is doing, so every indicator and the battery sensor is diagnostic', function () {
+        const states = ['LOWBAT', 'UNREACH', 'ERROR', 'MAINTAIN', 'WORKING', 'BATTERY'].map(name => ({
+            id: `dev.0.${name}`,
+            name,
+        }));
+        const objects = Object.fromEntries(
+            states.map(s => [s.id, { _id: s.id, common: { name: s.name, type: 'boolean' } }]),
+        );
+        const params = makeParams(states, objects, 'Device');
+        const entities = [
+            processBattery(params),
+            connectivityIndicator(params),
+            processError(params),
+            processMaintenance(params),
+            processWorking(params),
+            generateBatterySensor(params, 'device'),
+        ];
+        for (const entity of entities) {
+            expect(entity!.context.entityCategory, entity!.entity_id).to.equal('diagnostic');
+        }
+    });
+
+    it('is diagnostic for a device that reports CONNECTED instead of UNREACH, too', function () {
+        const objects = { 'dev.0.connected': { _id: 'dev.0.connected', common: { name: 'Connected' } } };
+        const entity = connectivityIndicator(makeParams([{ id: 'dev.0.connected', name: 'CONNECTED' }], objects, 'D'))!;
+        expect(entity.context.entityCategory).to.equal('diagnostic');
     });
 });
 

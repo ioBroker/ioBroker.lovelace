@@ -93,6 +93,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) The key buttons of a TV no longer collapse into a single button after a restart
 * (Garfonso/Claude) A camera url that delivers an endless stream no longer fills the memory
 * (Garfonso/Claude) Devices that report their signal strength (role `value.rssi`) get a diagnostic `sensor` for it
+* (Garfonso/Claude) Battery sensors and the indicators of a device (low battery, reachability, error, maintenance, working) are diagnostic entities
 * (Garfonso/Claude) Media players: album, track and genre as attributes, and the cards show the artist
 * (Garfonso/Claude) The Assist dialog can talk to ioBroker.assistant, by text and by voice (new setting "Assistant instance")
 
