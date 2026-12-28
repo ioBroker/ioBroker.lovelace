@@ -232,6 +232,8 @@ ioBroker devices: window tilt (`windowTilt`), humidity (`humidity`), temperature
 
 Although sensors usually consist of a single ioBroker state (so manual configuration would work), automatic detection is still recommended so the `device_class` attribute is filled and Lovelace sets the correct icon and unit.
 
+A device of any type that reports how well it is received (role `value.rssi`) additionally gets a `sensor` for its signal strength, e.g. `sensor.kitchen_plug_signal_strength`. It is a *diagnostic* entity: it belongs to the device and can be used in every card, but the dashboards Lovelace generates on its own leave it out.
+
 ### Climate
 Domain: `climate`
 

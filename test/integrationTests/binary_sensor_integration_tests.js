@@ -164,6 +164,24 @@ exports.runTests = function (suite) {
                 expect(binarySensor).to.have.nested.property('attributes.device_class', 'smoke');
                 expectBinarySensor(binarySensor, deviceId, objects[deviceId].common.name, alarmId);
             });
+
+            it('reports how well the fire alarm is received as a diagnostic sensor', async () => {
+                const deviceId = 'adapter.0.binary_sensor.firealarms.homematic';
+                const signal = entities.find(
+                    e => e.context.deviceId === deviceId && e.attributes.device_class === 'signal_strength',
+                );
+                expect(signal).to.be.ok;
+                expect(signal.entity_id).to.match(/^sensor\..*_signal_strength$/);
+                expect(signal.context.id).to.match(/\.0\.RSSI_(DEVICE|PEER)$/);
+                expect(signal).to.have.nested.property('attributes.unit_of_measurement', 'dBm');
+                expect(signal).to.have.nested.property('attributes.state_class', 'measurement');
+                // HomeMatic calls the state "<device>:0.RSSI_PEER", which is no name to show
+                expect(signal).to.have.nested.property(
+                    'attributes.friendly_name',
+                    `${objects[deviceId].common.name} Signal strength`,
+                );
+                expect(signal.context.entityCategory).to.equal('diagnostic');
+            });
         });
     });
 };

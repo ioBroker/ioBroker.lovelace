@@ -17,6 +17,7 @@ interface EntityLike {
         roomId?: string;
         capabilities?: unknown;
         aliases?: unknown;
+        entityCategory?: string;
         STATE?: { getId?: string | null };
     };
     attributes: Record<string, unknown>;
@@ -75,7 +76,11 @@ class EntityRegistry {
      * their generated entity_ids.
      */
     private _iobIdToEntityId: Record<string, string> = {};
-    private _entityCategories: Record<number, string> = { 0: 'config', 1: 'diagnostic' };
+    /**
+     * The entity categories by the number the list for display refers to them with. Fixed, as in
+     * Home Assistant - it is still written to the storage, because older versions read it from there.
+     */
+    private readonly _entityCategories: Record<number, string> = { 0: 'config', 1: 'diagnostic' };
 
     private adapter: ioBroker.Adapter;
     private entityData: EntityData;
@@ -121,11 +126,26 @@ class EntityRegistry {
             di: entityWithId.device_id,
             lb: entityWithId.labels || [],
             hb: entityWithId.hidden,
-            ec: entityWithId.entity_category,
+            // the frontend looks the category up in `entity_categories` of the same reply
+            ec: this._entityCategoryIndex(entityWithId.entity_category),
             tk: entityWithId.translation_key,
             pl: entityWithId.platform,
             dp: entityWithId.display_precision,
         };
+    }
+
+    /**
+     * The number a category has in the `entity_categories` the frontend gets with the list for
+     * display. Undefined for an entity without a category.
+     *
+     * @param category - `config` or `diagnostic`
+     */
+    private _entityCategoryIndex(category: string | null | undefined): number | undefined {
+        if (!category) {
+            return undefined;
+        }
+        const index = Object.keys(this._entityCategories).find(key => this._entityCategories[Number(key)] === category);
+        return index === undefined ? undefined : Number(index);
     }
 
     /**
@@ -147,7 +167,7 @@ class EntityRegistry {
             labels: [],
             disabled_by: null,
             hidden_by: null,
-            entity_category: null,
+            entity_category: entity.context.entityCategory || null,
             has_entity_name: false,
             original_name: entity.attributes?.friendly_name as string,
             unique_id: entity.context.id,
@@ -459,10 +479,6 @@ class EntityRegistry {
         const native = (storage as ioBroker.Object & { native: Record<string, unknown> })?.native;
         this._entries = (native?.entries as Record<string, RegistryEntry>) || {};
         this._iobIdToEntityId = (native?.iobIdToEntityId as Record<string, string>) || {};
-        this._entityCategories = (native?.entityCategories as Record<number, string>) || {
-            0: 'config',
-            1: 'diagnostic',
-        };
     }
 
     /**

@@ -105,10 +105,40 @@ describe('modules/entityRegistry', function () {
             expect(result.di).to.equal('device_42');
             expect(result.lb).to.deep.equal(['tag1']);
             expect(result.hb).to.equal(false);
-            expect(result.ec).to.equal('config');
+            // the number of the category in `entity_categories`, which is how the frontend reads it
+            expect(result.ec).to.equal(0);
             expect(result.tk).to.be.null;
             expect(result.pl).to.equal('light');
             expect(result.dp).to.equal(2);
+        });
+
+        it('sends no category for an entity that has none', function () {
+            const registry = makeRegistry();
+            expect(registry.convertEntryForDisplay({ entity_id: 'x.y', entity_category: null }).ec).to.be.undefined;
+        });
+
+        it('lists a diagnostic entity under the number the frontend resolves to diagnostic', function () {
+            const responses: { data: any }[] = [];
+            const entity = makeEntity({
+                entity_id: 'sensor.plug_signal_strength',
+                platform: 'sensor',
+                context: { id: 'adapter.0.plug.rssi', deviceId: 'adapter.0.plug', entityCategory: 'diagnostic' },
+            });
+            const registry = makeRegistry({
+                entityData: makeEntityData([makeEntity(), entity]),
+                sendResponse: (_ws: unknown, _id: unknown, data: unknown) => responses.push({ data }),
+            });
+
+            registry.processMessage({}, { id: 1, type: 'config/entity_registry/list_for_display' });
+            const { entities, entity_categories } = responses[0].data;
+            const byId = Object.fromEntries(entities.map((e: any) => [e.ei, e]));
+            // this is the lookup the frontend does
+            expect(entity_categories[byId['sensor.plug_signal_strength'].ec]).to.equal('diagnostic');
+            expect(byId['binary_sensor.test'].ec).to.be.undefined;
+
+            registry.processMessage({}, { id: 2, type: 'config/entity_registry/list' });
+            const full = responses[1].data.find((e: any) => e.entity_id === 'sensor.plug_signal_strength');
+            expect(full.entity_category).to.equal('diagnostic');
         });
 
         it('falls back to original_name when name is null', function () {

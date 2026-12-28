@@ -7,6 +7,7 @@ import {
     processWorking,
     generateElectricitySensors,
     generateBatterySensor,
+    generateSignalSensor,
 } from './indicators';
 import type { BaseEntity } from '../entities/baseEntity';
 import { getEntityId, getRegistryKey } from '../entities/entity_id';
@@ -223,6 +224,11 @@ export class Converter {
             const batterySensor = generateBatterySensor(named, baseName);
             if (batterySensor) {
                 extraSensors.push(batterySensor);
+            }
+            // Optional RSSI state (how well the device is received) -> diagnostic sensor.
+            const signalSensor = generateSignalSensor(named, baseName);
+            if (signalSensor) {
+                extraSensors.push(signalSensor);
             }
             for (const sensor of extraSensors) {
                 sensor.context.deviceId = mainEntity.context.id;

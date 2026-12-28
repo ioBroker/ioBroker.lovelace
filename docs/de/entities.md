@@ -232,6 +232,8 @@ ioBroker-Geräte: Fensterkippung (`windowTilt`), Feuchtigkeit (`humidity`), Temp
 
 Obwohl Sensoren meist nur aus einem ioBroker-State bestehen (manuelle Konfiguration also möglich wäre), empfiehlt sich die automatische Erkennung, da dann `device_class` richtig gefüllt wird und Lovelace z. B. das richtige Icon und die richtige Einheit setzt.
 
+Jedes Gerät, egal welchen Typs, das meldet, wie gut es empfangen wird (Rolle `value.rssi`), bekommt zusätzlich einen `sensor` für die Signalstärke, z. B. `sensor.kuechen_steckdose_signal_strength`. Das ist eine *Diagnose*-Entität: Sie gehört zum Gerät und lässt sich in jeder Karte verwenden, die von Lovelace selbst erzeugten Dashboards lassen sie aber weg.
+
 ### Klima
 Domain: `climate`
 
