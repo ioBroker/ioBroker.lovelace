@@ -232,7 +232,9 @@ class WebServer {
         adapter: this.adapter,
         sendResponse: (ws, id, result) => this._sendResponse(ws, id, result),
         lang: this.lang,
-        words: this.words
+        words: this.words,
+        assistant: this.config.assistantInstance,
+        defaultUser: this.config.defaultUser
       }),
       logbook: new import_logbook.default({
         adapter: this.adapter,
@@ -2480,6 +2482,9 @@ ${hideScript.join("\n")}
     this._app.get("/api/camera_proxy/:entity_id", async (req, res) => {
       await this._modules.image.replyWithImage(req, res);
     });
+    this._app.get("/api/tts_proxy/:token", async (req, res) => {
+      await this._modules.conversation.replyWithSpeech(req, res);
+    });
     this._app.get("/api/image_proxy/:entity_id", async (req, res) => {
       await this._modules.image.replyWithImage(req, res);
     });
@@ -2847,8 +2852,12 @@ ${hideScript.join("\n")}
       this.log.debug("Telling new client to authorize, because authorization is enabled.");
       ws.send(JSON.stringify({ type: "auth_required", ha_version: VERSION }));
     }
-    ws.on("message", async (message) => {
+    ws.on("message", async (message, isBinary) => {
       var _a, _b;
+      if (isBinary) {
+        this._modules.conversation.processAudio(ws, message);
+        return;
+      }
       if (typeof message !== "string") {
         if (message instanceof Buffer) {
           message = message.toString("utf8");
@@ -3078,6 +3087,7 @@ ${hideScript.join("\n")}
       this.log.debug("Connection closed");
       ws._subscribes = null;
       this._modules.template.clearWs(ws);
+      this._modules.conversation.clearWs(ws);
       this._modules.condition.clearWs(ws);
       this._modules.iobroker.clearWs(ws);
       clearInterval(testTimer);
