@@ -83,6 +83,9 @@ After that checkout modified version in `./build` folder. Then.
 	### **WORK IN PROGRESS**
     ### for next frontend update, update of auto entities card will be necessary!
 -->
+### **WORK IN PROGRESS**
+* (Garfonso/Claude) Prepared for frontend 20261125: gas devices in the energy settings, and the tools tab "Action history" lists the actions called since the adapter started
+
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`
 * (Garfonso/Claude) Motion and presence sensors that measure the brightness get an illuminance `sensor`
