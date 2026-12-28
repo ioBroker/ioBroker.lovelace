@@ -2038,7 +2038,7 @@ class WebServer {
         const escapeHtml = (s: string): string =>
             s.replace(
                 /[&<>"]/g,
-                c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c],
+                c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c],
             );
         const pwaName = escapeHtml((this.config.pwaName as string) || 'ioBroker');
         this._indexHtml = this._indexHtml.replace(
