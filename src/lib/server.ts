@@ -369,6 +369,7 @@ class WebServer {
                     this._flatJSON(this._lovelaceConfig ? this._lovelaceConfig.views : {}, entities);
                     return entities;
                 },
+                resolveUser: (ws: any) => this._modules.person.getUserIDFromName(ws?.__auth?.username),
             }),
             notifications: new PersistentNotifications({
                 adapter: this.adapter,
