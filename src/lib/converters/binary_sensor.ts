@@ -16,6 +16,16 @@ export function processMotion(parameters: ConverterParameters): ioBrokerEntity[]
 }
 
 /**
+ * Create a presence binary_sensor entity (type-detector 6.4: a radar sensor that also sees a person sitting still).
+ * Home Assistant calls it `occupancy`; its `presence` is somebody being at home.
+ *
+ * @param parameters - conversion parameters
+ */
+export function processPresence(parameters: ConverterParameters): ioBrokerEntity[] {
+    return [new BinarySensorEntity(parameters, { deviceClass: 'occupancy', icon: 'mdi:account-eye' })];
+}
+
+/**
  * Create a door binary_sensor entity.
  *
  * @param parameters - conversion parameters
@@ -125,7 +135,7 @@ export function processManualEntity(
 
 /**
  * Converter subclass for binary sensor device types:
- * motion, door, window, and fire alarm.
+ * motion, presence, door, window, and fire alarm.
  */
 export class BinarySensorConverter extends Converter {
     /** @param params - converter parameters */
@@ -133,6 +143,8 @@ export class BinarySensorConverter extends Converter {
         switch (params.controls.type) {
             case Types.motion:
                 return processMotion(params);
+            case Types.presence:
+                return processPresence(params);
             case Types.door:
                 return processDoor(params);
             case Types.window:
@@ -154,6 +166,7 @@ export class BinarySensorConverter extends Converter {
 }
 
 Converter.converters[Types.motion] = BinarySensorConverter;
+Converter.converters[Types.presence] = BinarySensorConverter;
 Converter.converters[Types.door] = BinarySensorConverter;
 Converter.converters[Types.window] = BinarySensorConverter;
 Converter.converters[Types.fireAlarm] = BinarySensorConverter;
@@ -164,6 +177,7 @@ Converter.converters[Types.coAlarm] = BinarySensorConverter;
 
 export default {
     processMotion,
+    processPresence,
     processDoor,
     processWindow,
     processFireAlarm,

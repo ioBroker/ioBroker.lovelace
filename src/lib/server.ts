@@ -38,6 +38,7 @@ import './converters/humidifier';
 import './converters/water_heater';
 import './converters/media_player';
 import './converters/tv';
+import './converters/select';
 import BrowserModModule from './modules/browser_mod';
 import HistoryModule from './modules/history';
 import ConversationModule from './modules/conversation';

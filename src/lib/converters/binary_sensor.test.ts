@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import {
     processMotion,
+    processPresence,
     processDoor,
     processWindow,
     processFireAlarm,
@@ -13,8 +14,8 @@ import {
     processCoAlarm,
     processManualEntity,
 } from './binary_sensor';
-import type { ConverterParameters, ioBrokerEntity } from './converter';
-import type { PatternControl } from '@iobroker/type-detector';
+import { Converter, type ConverterParameters, type ioBrokerEntity } from './converter';
+import { Types, type PatternControl } from '@iobroker/type-detector';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const entityData = require('../../../lib/dataSingleton');
@@ -72,6 +73,25 @@ describe('binary_sensor converter', function () {
             const params = makeParameters([{ name: 'ACTUAL' }]);
             const entities = processMotion(params);
             expect(entities[0].context.STATE?.getId).to.equal('');
+        });
+    });
+
+    describe('processPresence', function () {
+        it('returns one entity with occupancy device_class and its own icon', function () {
+            const params = makeParameters([{ id: STATE_ID, name: 'ACTUAL' }]);
+            const entities = processPresence(params);
+            expect(entities).to.have.lengthOf(1);
+            expect(entities[0].entity_id).to.match(/^binary_sensor\./);
+            expect(entities[0].attributes.device_class).to.equal('occupancy');
+            expect(entities[0].attributes.icon).to.equal('mdi:account-eye');
+            expect(entities[0].context.STATE?.getId).to.equal(STATE_ID);
+        });
+
+        it('is registered for the device type', function () {
+            const params = makeParameters([{ id: STATE_ID, name: 'ACTUAL' }]);
+            params.controls.type = Types.presence;
+            const entities = Converter.converters[Types.presence]!.convertEntities(params);
+            expect(entities[0].attributes.device_class).to.equal('occupancy');
         });
     });
 
