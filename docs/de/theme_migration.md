@@ -10,6 +10,7 @@ führen können. Das häufigste: **weiße Hintergründe bei Eingabefeldern**.
 * [Das Problem: weiße Eingabefelder](#das-problem-weiße-eingabefelder)
 * [Schnelle Lösung](#schnelle-lösung)
 * [Empfohlene Theme-Vorlage (hell + dunkel)](#empfohlene-theme-vorlage-hell--dunkel)
+* [Schritt 2: Frontend-Update 20261125](#schritt-2-frontend-update-20261125)
 * [Was hat sich geändert?](#was-hat-sich-geändert)
 * [Häufige Fragen](#häufige-fragen)
 
@@ -114,6 +115,82 @@ mein_theme:
 Eingabefelder korrekt einfärbt. Im Hellmodus brauchst du es meist nicht, weil der
 helle Standard dort passt – im Dunkelmodus (oder bei dunklen Themes ohne `modes`)
 ist es nötig.
+
+---
+
+## Schritt 2: Frontend-Update 20261125
+
+Dieser Schritt gilt, sobald dein Adapter das Home-Assistant-Frontend **20261125
+oder neuer** ausliefert (siehe "Used version" in der Adapter-README). **Es geht
+nichts kaputt und es wurde keine Theme-Variable entfernt.** Drei Standardwerte
+ändern sich sichtbar; jeder lässt sich mit einer Zeile im Theme anpassen.
+
+### 1. `primary-color` wirkt jetzt auf Schalter, Buttons und Checkboxen
+
+Bisher kam die `primary-color` eines eigenen Themes bei den neuen Komponenten
+nicht an: Schalter, Buttons, Checkboxen, Radio-Buttons, Tabs und
+Fortschrittsbalken blieben im Standard-Blau. Jetzt erzeugt das Frontend aus der
+`primary-color` deines Themes die `--ha-color-primary-*`-Palette sowie
+`light-primary-color`, `dark-primary-color` und `darker-primary-color`. Diese
+Bedienelemente folgen damit deinem Theme.
+
+Die Regeln:
+
+* Es passiert nur, wenn das Theme `primary-color` als echte Farbe setzt
+  (`"#18bcf2"`, `rgb(…)`, ein Farbname). Werte wie `var(--irgendwas)` und
+  transparente Farben werden übersprungen.
+* Alles, was dein Theme selbst setzt, gewinnt, z. B. eine eigene
+  `light-primary-color`.
+* Eine sehr dunkle oder sehr helle `primary-color` wird für die erzeugte Palette
+  aufgehellt bzw. abgedunkelt, damit die Bedienelemente sichtbar bleiben.
+  `primary-color` selbst wird nicht verändert.
+* `state-icon-color` und `text-primary-color` werden **nicht** abgeleitet, die
+  Icons der Entitäten behalten also ihre Farbe.
+
+Was du tun kannst:
+
+* **Dir gefällt das neue Aussehen:** nichts.
+* **Dein Theme hat `primary-color` vor allem als (dunkle) Kopfzeilen-Farbe
+  benutzt:** Setze die Kopfzeile separat und nimm als `primary-color` die Farbe,
+  die die Bedienelemente haben sollen:
+
+  ```yaml
+  mein_theme:
+    primary-color: "#ff7edb"                  # Schalter, Buttons, Checkboxen …
+    app-header-background-color: "#241b2f"    # die Kopfzeile
+  ```
+
+* **Du willst das bisherige Aussehen (Bedienelemente im Standard-Blau):** Setze
+  einen Wert der Palette selbst. Dann erzeugt das Frontend nichts:
+
+  ```yaml
+  mein_theme:
+    ha-color-primary-50: "#18bcf2"
+  ```
+
+Die Farbwähler im Benutzerprofil (Primär- und Akzentfarbe) wirken jetzt auch bei
+eigenen Themes, jeweils für die Farbe, die das Theme nicht selbst setzt.
+
+### 2. Bilder und Avatare sind abgerundete Quadrate
+
+Bilder von Personen, Benutzern und Entitäten (`entity_picture`), z. B. in
+Kachel-Karten, Badges und auf der Karte, sind jetzt abgerundete Quadrate statt
+Kreise. So bekommst du die Kreise zurück:
+
+```yaml
+mein_theme:
+  ha-picture-border-radius: "50%"
+```
+
+### 3. Offene Rollläden sind blau statt lila
+
+Der Standardwert von `state-cover-active-color` wurde von Lila auf Blau geändert.
+So bekommst du das Lila zurück:
+
+```yaml
+mein_theme:
+  state-cover-active-color: "var(--purple-color)"
+```
 
 ---
 

@@ -10,6 +10,7 @@ backgrounds**.
 * [The problem: white input fields](#the-problem-white-input-fields)
 * [Quick fix](#quick-fix)
 * [Recommended theme template (light + dark)](#recommended-theme-template-light--dark)
+* [Step 2: frontend update 20261125](#step-2-frontend-update-20261125)
 * [What changed?](#what-changed)
 * [FAQ](#faq)
 
@@ -109,6 +110,81 @@ my_theme:
 Setting `--ha-color-form-background` per mode is exactly what colors the new input
 fields correctly. In light mode you usually don't need it (the light default is
 fine); in dark mode (or for dark themes without `modes`) it is required.
+
+---
+
+## Step 2: frontend update 20261125
+
+This step applies once your adapter ships Home Assistant frontend **20261125 or
+newer** (see "Used version" in the adapter README). **Nothing breaks and no theme
+variable was removed.** Three defaults change visibly; each one can be adjusted
+with a single line in your theme.
+
+### 1. `primary-color` now reaches switches, buttons and checkboxes
+
+Until now the `primary-color` of a custom theme did not reach the new
+components: switches, buttons, checkboxes, radio buttons, tabs and progress bars
+stayed in the default blue. Now the frontend generates the
+`--ha-color-primary-*` palette and `light-primary-color`, `dark-primary-color`
+and `darker-primary-color` from your theme's `primary-color`, so these controls
+follow your theme.
+
+The rules:
+
+* It only happens if the theme sets `primary-color` as a real color (`"#18bcf2"`,
+  `rgb(…)`, a color name). Values like `var(--something)` and transparent colors
+  are skipped.
+* Everything your theme sets itself wins, e.g. your own `light-primary-color`.
+* A very dark or very light `primary-color` is brightened or darkened for the
+  generated palette, so the controls stay visible. `primary-color` itself is not
+  changed.
+* `state-icon-color` and `text-primary-color` are **not** derived, so entity
+  icons keep their color.
+
+What to do:
+
+* **You like the new look:** nothing.
+* **Your theme used `primary-color` mainly as a (dark) header color:** set the
+  header on its own and use `primary-color` for the color the controls should
+  have:
+
+  ```yaml
+  my_theme:
+    primary-color: "#ff7edb"                  # switches, buttons, checkboxes …
+    app-header-background-color: "#241b2f"    # the header
+  ```
+
+* **You want the previous look (default blue controls):** set one key of the
+  palette yourself. Then the frontend generates nothing:
+
+  ```yaml
+  my_theme:
+    ha-color-primary-50: "#18bcf2"
+  ```
+
+The color pickers in the user profile (primary and accent color) now also work
+with custom themes, for each color the theme does not set itself.
+
+### 2. Pictures and avatars are rounded squares
+
+Pictures of persons, users and entities (`entity_picture`), e.g. in tile cards,
+badges and on the map, are now rounded squares instead of circles. To get the
+circles back:
+
+```yaml
+my_theme:
+  ha-picture-border-radius: "50%"
+```
+
+### 3. Open covers are blue instead of purple
+
+The default of `state-cover-active-color` changed from purple to blue. To get the
+purple back:
+
+```yaml
+my_theme:
+  state-cover-active-color: "var(--purple-color)"
+```
 
 ---
 
