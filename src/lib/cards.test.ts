@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import { readFileSync } from 'node:fs';
-import { cardsVersion, detectCardVersion, staticCardUrl, stripCardsVersion } from './cards';
+import { runInNewContext } from 'node:vm';
+import { cardsVersion, detectCardVersion, extraModuleScript, staticCardUrl, stripCardsVersion } from './cards';
 
 describe('lib/cards detectCardVersion', function () {
     it('reads a version printed literally in the console banner', function () {
@@ -38,6 +39,49 @@ describe('lib/cards staticCardUrl', function () {
         const version = (JSON.parse(readFileSync(`${__dirname}/../../package.json`, 'utf8')) as { version: string })
             .version;
         expect(staticCardUrl('browser_mod.js')).to.equal(`/cards/_static_browser_mod.js?v=${version}`);
+    });
+});
+
+describe('lib/cards extraModuleScript', function () {
+    const url = '/cards/_static_browser_mod.js?v=1.2.3';
+
+    /**
+     * Run the script as the index page does, and report what it imports
+     *
+     * @param script - the script element
+     * @param registryReady - whether the app has installed its registry of custom elements already
+     */
+    function run(script: string, registryReady: boolean): { window: any; imported: string[] } {
+        const imported: string[] = [];
+        const window: any = { __haScopedRegistryReady: registryReady };
+        expect(script.startsWith('<script>') && script.endsWith('</script>')).to.equal(true);
+        const code = script.replace(/<\/?script>/g, '').replace(/import\(/g, 'load(');
+        runInNewContext(code, {
+            window,
+            console,
+            load: (module: string) => {
+                imported.push(module);
+                return Promise.resolve();
+            },
+        });
+        return { window, imported };
+    }
+
+    it('imports the module at once for a frontend that never asks for it', function () {
+        expect(extraModuleScript(url, 20260930)).to.equal(`<script type="module">import('${url}');</script>`);
+        expect(extraModuleScript(url, NaN)).to.equal(`<script type="module">import('${url}');</script>`);
+    });
+
+    it('leaves it to the app to load the module when its registry is in place', function () {
+        const { window, imported } = run(extraModuleScript(url, 20261125), false);
+        expect(imported).to.deep.equal([]);
+        // what the app does right after it installed the registry
+        window.__haLoadExtraModules();
+        expect(imported).to.deep.equal([url]);
+    });
+
+    it('loads the module itself when the app was faster than the index page', function () {
+        expect(run(extraModuleScript(url, 20261028), true).imported).to.deep.equal([url]);
     });
 });
 

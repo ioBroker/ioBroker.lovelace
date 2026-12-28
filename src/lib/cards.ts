@@ -71,6 +71,45 @@ export function staticCardUrl(file: string): string {
     return `/cards/_static_${file}?v=${ADAPTER_VERSION}`;
 }
 
+/**
+ * The first frontend whose app calls `window.__haLoadExtraModules` as soon as it has installed its
+ * scoped registry of custom elements.
+ */
+const EXTRA_MODULES_HANDSHAKE_SINCE = 20261028;
+
+/**
+ * The script of the index page that loads a module for every page and not only for dashboards, as
+ * Home Assistant does for the `extra_module_url` of an integration.
+ *
+ * The frontend replaces the registry of custom elements with a scoped one when it starts. A module
+ * that defines its elements before that defines them in a registry nobody looks at ("Custom
+ * element doesn't exist"). So since 20261028 the index page only says what to load, and the app
+ * calls that when the registry is in place - or it is called at once, if the app was faster. An
+ * older frontend never calls it, so there the module is imported right away, as before.
+ *
+ * @param url - the module to load
+ * @param frontendVersion - the version of the frontend that is served, as a number like 20261125
+ * @returns the script element for the index page
+ */
+export function extraModuleScript(url: string, frontendVersion: number): string {
+    if (!(frontendVersion >= EXTRA_MODULES_HANDSHAKE_SINCE)) {
+        return `<script type="module">import('${url}');</script>`;
+    }
+    return [
+        '<script>',
+        'window.__haLoadExtraModules = function () {',
+        // caught, or the frontend takes the failed import for a stale build and reloads the page
+        `  import('${url}').catch(function (err) {`,
+        `    console.error('Failed to load extra module ${url}', err);`,
+        '  });',
+        '};',
+        'if (window.__haScopedRegistryReady) {',
+        '  window.__haLoadExtraModules();',
+        '}',
+        '</script>',
+    ].join('\n');
+}
+
 /** What `readDirAsync` tells about one entry; only the parts a stamp is built from. */
 export interface FileStamp {
     /** modification time in ms, as the files db reports it */

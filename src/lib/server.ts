@@ -20,7 +20,7 @@ import * as converterDeviceTracker from './converters/deviceTracker';
 import * as converterZone from './converters/zone';
 import { buildManualViaConverter, syntheticControlStates } from './converters/syntheticControl';
 import { applyCustomAttributes, collectCustomAttributes } from './converters/manualStates';
-import { cardsVersion, detectCardVersion, staticCardUrl, stripCardsVersion } from './cards';
+import { cardsVersion, detectCardVersion, extraModuleScript, staticCardUrl, stripCardsVersion } from './cards';
 import { stateToResponse } from './stateResponse';
 import { toCurrencyCode } from './currency';
 import { normalizeStates } from './statesMap';
@@ -2020,7 +2020,7 @@ class WebServer {
                 // reload, because Lovelace resources are only loaded on dashboard panels.
                 // The module self-inits behind a `window.browser_mod` guard, so the extra import
                 // on dashboard pages is a harmless no-op (cached by URL).
-                nLines.push(`<script type="module">import('${staticCardUrl('browser_mod.js')}');</script>`);
+                nLines.push(extraModuleScript(staticCardUrl('browser_mod.js'), Number(VERSION.replace(/\D/g, ''))));
                 //deprecated.
                 //nLines.push('<script>\n' + fs.readFileSync(__dirname + '/../assets/index.js').toString('utf-8') + hideScript.join('\n') + '\n</script>');
             }
