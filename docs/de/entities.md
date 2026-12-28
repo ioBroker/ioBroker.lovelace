@@ -264,7 +264,7 @@ Ein Kamera-Gerät kann viel mehr als ein Bild zeigen, und jeder seiner States wi
 | Klingel (`button.press.doorbell`), Bewegungszonen (`sensor.motion.zone`), Privatsphäre-Blende (`indicator.camera.privacy`) | `binary_sensor` |
 | Schnappschuss (`button.camera.snapshot`) | `button` |
 
-Ein `level.camera.*`-State wird ein `select`, wenn sein Objekt die Werte in `common.states` aufzählt, sonst eine `number` mit dem Bereich (`min`, `max`, `step`) des Objekts. Der Bewegungsmelder einer Kamera (`sensor.motion`) ist ein `binary_sensor` wie bei jedem Bewegungsmelder.
+Ein `level.camera.*`-State wird ein `select`, wenn sein Objekt die Werte in `common.states` aufzählt, sonst eine `number` mit dem Bereich (`min`, `max`, `step`) des Objekts. Die Einstellungen für Bild, Ton und LED (HDR, Spiegeln, Nachtsicht, Lautstärke, …) sind *Konfigurations*-Entitäten, die Bildrate ist eine *Diagnose*-Entität: Die von Lovelace selbst erzeugten Dashboards lassen sie weg, damit eine Kamera eine Ansicht nicht mit zwei Dutzend Schaltern füllt. In jeder Karte lassen sie sich wie gewohnt verwenden. Der Bewegungsmelder einer Kamera (`sensor.motion`) ist ein `binary_sensor` wie bei jedem Bewegungsmelder.
 
 ## Besondere Entitäten
 

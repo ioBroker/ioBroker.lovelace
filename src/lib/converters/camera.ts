@@ -21,6 +21,12 @@ interface CameraState {
     icon: string;
     /** the range of a number if the object names none */
     range?: { min: number; max: number };
+    /**
+     * A setting of the picture, the sound or the LED - something that is set once, as opposed to what
+     * the camera is doing or where it looks. Settings get the entity category `config`, which keeps
+     * them out of the dashboards the frontend generates.
+     */
+    setting?: boolean;
 }
 
 /** What a camera can be switched to: each is a `switch` */
@@ -29,17 +35,17 @@ const SWITCHES: CameraState[] = [
     { state: 'PRIVACY_RECORDING', label: 'Recording privacy', icon: 'mdi:video-off' },
     { state: 'RECORDING_VIDEO', label: 'Video recording', icon: 'mdi:record-rec' },
     { state: 'RECORDING_SNAPSHOT', label: 'Snapshot recording', icon: 'mdi:image-multiple' },
-    { state: 'NIGHTMODE', label: 'Night mode', icon: 'mdi:weather-night' },
-    { state: 'HDR', label: 'HDR', icon: 'mdi:hdr' },
-    { state: 'AUTOFOCUS', label: 'Autofocus', icon: 'mdi:focus-auto' },
-    { state: 'AUTOWHITEBALANCE', label: 'Auto white balance', icon: 'mdi:white-balance-auto' },
-    { state: 'BRIGHTNESS', label: 'Brightness', icon: 'mdi:brightness-auto' },
-    { state: 'FLIP_HORIZONTAL', label: 'Flip horizontal', icon: 'mdi:flip-horizontal' },
-    { state: 'FLIP_VERTICAL', label: 'Flip vertical', icon: 'mdi:flip-vertical' },
-    { state: 'SPEAKER_MUTE', label: 'Speaker mute', icon: 'mdi:volume-off' },
-    { state: 'MICROPHONE_MUTE', label: 'Microphone mute', icon: 'mdi:microphone-off' },
-    { state: 'MICROPHONE_AGC', label: 'Microphone gain control', icon: 'mdi:microphone-settings' },
-    { state: 'LED', label: 'LED', icon: 'mdi:led-on' },
+    { state: 'NIGHTMODE', label: 'Night mode', icon: 'mdi:weather-night', setting: true },
+    { state: 'HDR', label: 'HDR', icon: 'mdi:hdr', setting: true },
+    { state: 'AUTOFOCUS', label: 'Autofocus', icon: 'mdi:focus-auto', setting: true },
+    { state: 'AUTOWHITEBALANCE', label: 'Auto white balance', icon: 'mdi:white-balance-auto', setting: true },
+    { state: 'BRIGHTNESS', label: 'Brightness', icon: 'mdi:brightness-auto', setting: true },
+    { state: 'FLIP_HORIZONTAL', label: 'Flip horizontal', icon: 'mdi:flip-horizontal', setting: true },
+    { state: 'FLIP_VERTICAL', label: 'Flip vertical', icon: 'mdi:flip-vertical', setting: true },
+    { state: 'SPEAKER_MUTE', label: 'Speaker mute', icon: 'mdi:volume-off', setting: true },
+    { state: 'MICROPHONE_MUTE', label: 'Microphone mute', icon: 'mdi:microphone-off', setting: true },
+    { state: 'MICROPHONE_AGC', label: 'Microphone gain control', icon: 'mdi:microphone-settings', setting: true },
+    { state: 'LED', label: 'LED', icon: 'mdi:led-on', setting: true },
 ];
 
 /**
@@ -52,12 +58,12 @@ const LEVELS: CameraState[] = [
     { state: 'TILT', label: 'Tilt', icon: 'mdi:pan-vertical', range: { min: -90, max: 90 } },
     { state: 'ZOOM', label: 'Zoom', icon: 'mdi:magnify-plus-outline' },
     { state: 'PRESET', label: 'Preset', icon: 'mdi:crosshairs-gps' },
-    { state: 'ROTATION', label: 'Rotation', icon: 'mdi:rotate-right', range: { min: 0, max: 360 } },
-    { state: 'NIGHTVISION', label: 'Night vision', icon: 'mdi:weather-night' },
-    { state: 'NIGHTVISION_ILLUMINATION', label: 'Night vision illumination', icon: 'mdi:flashlight' },
-    { state: 'LED_BRIGHTNESS', label: 'LED brightness', icon: 'mdi:brightness-6' },
-    { state: 'SPEAKER_VOLUME', label: 'Speaker volume', icon: 'mdi:volume-high' },
-    { state: 'MICROPHONE_VOLUME', label: 'Microphone volume', icon: 'mdi:microphone' },
+    { state: 'ROTATION', label: 'Rotation', icon: 'mdi:rotate-right', range: { min: 0, max: 360 }, setting: true },
+    { state: 'NIGHTVISION', label: 'Night vision', icon: 'mdi:weather-night', setting: true },
+    { state: 'NIGHTVISION_ILLUMINATION', label: 'Night vision illumination', icon: 'mdi:flashlight', setting: true },
+    { state: 'LED_BRIGHTNESS', label: 'LED brightness', icon: 'mdi:brightness-6', setting: true },
+    { state: 'SPEAKER_VOLUME', label: 'Speaker volume', icon: 'mdi:volume-high', setting: true },
+    { state: 'MICROPHONE_VOLUME', label: 'Microphone volume', icon: 'mdi:microphone', setting: true },
 ];
 
 let defaultStates: Record<string, Record<string, string>> | undefined;
@@ -146,7 +152,7 @@ export class CameraConverter extends Converter {
         const idOf = (state: string): string | undefined => controls.states.find(s => s.id && s.name === state)?.id;
         const extras: ioBrokerEntity[] = [];
 
-        for (const { state, label, icon } of SWITCHES) {
+        for (const { state, label, icon, setting } of SWITCHES) {
             const id = idOf(state);
             if (id) {
                 const entity = new SwitchEntity({
@@ -156,34 +162,39 @@ export class CameraConverter extends Converter {
                     controls: { ...controls, states: [{ ...controls.states.find(s => s.id === id)!, name: 'SET' }] },
                 });
                 entity.attributes.icon = icon;
+                if (setting) {
+                    entity.context.entityCategory = 'config';
+                }
                 extras.push(entity);
             }
         }
 
-        for (const { state, label, icon, range } of LEVELS) {
+        for (const { state, label, icon, range, setting } of LEVELS) {
             const id = idOf(state);
             if (!id) {
                 continue;
             }
             const suffix = state.toLowerCase();
             const fallback = optionsOfLevel(objects[id], defaultStatesOf(state));
-            extras.push(
-                fallback
-                    ? new SelectEntity(params, {
-                          setId: id,
-                          name: `${name} ${label}`,
-                          entityId: `select.${baseName}_${suffix}`,
-                          icon,
-                          fallback,
-                      })
-                    : new NumberEntity(params, {
-                          setId: id,
-                          name: `${name} ${label}`,
-                          entityId: `number.${baseName}_${suffix}`,
-                          icon,
-                          range,
-                      }),
-            );
+            const entity = fallback
+                ? new SelectEntity(params, {
+                      setId: id,
+                      name: `${name} ${label}`,
+                      entityId: `select.${baseName}_${suffix}`,
+                      icon,
+                      fallback,
+                  })
+                : new NumberEntity(params, {
+                      setId: id,
+                      name: `${name} ${label}`,
+                      entityId: `number.${baseName}_${suffix}`,
+                      icon,
+                      range,
+                  });
+            if (setting) {
+                entity.context.entityCategory = 'config';
+            }
+            extras.push(entity);
         }
 
         const framerate = idOf('FRAMERATE');
@@ -202,6 +213,7 @@ export class CameraConverter extends Converter {
             // Home Assistant has no device class for a frame rate
             delete entity.attributes.device_class;
             entity.attributes.icon = 'mdi:filmstrip';
+            entity.context.entityCategory = 'diagnostic';
             extras.push(entity);
         }
 

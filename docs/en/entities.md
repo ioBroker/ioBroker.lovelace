@@ -264,7 +264,7 @@ A camera device can do much more than show a picture, and every state of it beco
 | Doorbell (`button.press.doorbell`), motion zones (`sensor.motion.zone`), privacy shutter (`indicator.camera.privacy`) | `binary_sensor` |
 | Snapshot (`button.camera.snapshot`) | `button` |
 
-A `level.camera.*` state is a `select` when its object lists the values in `common.states`, otherwise a `number` with the range (`min`, `max`, `step`) of the object. The motion sensor of a camera (`sensor.motion`) is a `binary_sensor` as for every motion sensor.
+A `level.camera.*` state is a `select` when its object lists the values in `common.states`, otherwise a `number` with the range (`min`, `max`, `step`) of the object. The settings of the picture, the sound and the LED (HDR, flip, night vision, volume, …) are *configuration* entities and the frame rate is a *diagnostic* one: the dashboards Lovelace generates on its own leave them out, so a camera does not fill a view with two dozen switches. They can be used in every card as usual. The motion sensor of a camera (`sensor.motion`) is a `binary_sensor` as for every motion sensor.
 
 ## Special entities
 

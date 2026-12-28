@@ -301,6 +301,39 @@ describe('converters/camera device type camera', function () {
         });
     });
 
+    it('sorts settings and diagnostics apart from what the camera does', function () {
+        const entities = CameraConverter.convertEntities(
+            makeCamera({
+                PRIVACY: {},
+                RECORDING_VIDEO: {},
+                HDR: {},
+                MICROPHONE_MUTE: {},
+                PAN: number,
+                ZOOM: number,
+                NIGHTVISION: number,
+                SPEAKER_VOLUME: number,
+                FRAMERATE: { ...number, write: false },
+                DOORBELL: {},
+                SNAPSHOT: {},
+            }),
+        );
+        const category = Object.fromEntries(entities.map(e => [e.entity_id, e.context.entityCategory]));
+        expect(category).to.deep.equal({
+            'camera.Some_Camera': undefined,
+            'switch.Some_Camera_privacy': undefined,
+            'switch.Some_Camera_recording_video': undefined,
+            'switch.Some_Camera_hdr': 'config',
+            'switch.Some_Camera_microphone_mute': 'config',
+            'number.Some_Camera_pan': undefined,
+            'number.Some_Camera_zoom': undefined,
+            'select.Some_Camera_nightvision': 'config',
+            'number.Some_Camera_speaker_volume': 'config',
+            'sensor.Some_Camera_framerate': 'diagnostic',
+            'binary_sensor.Some_Camera_doorbell': undefined,
+            'button.Some_Camera_snapshot': undefined,
+        });
+    });
+
     it('reports the frame rate as a sensor without a device class', function () {
         const [, framerate] = CameraConverter.convertEntities(makeCamera({ FRAMERATE: { ...number, write: false } }));
         expect(framerate.entity_id).to.equal('sensor.Some_Camera_framerate');
