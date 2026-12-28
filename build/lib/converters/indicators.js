@@ -160,7 +160,7 @@ function generateBatterySensor(parameters, baseName) {
   if (!(state == null ? void 0 : state.id)) {
     return null;
   }
-  return import_sensorEntity.SensorEntity.electricity(
+  const entity = import_sensorEntity.SensorEntity.electricity(
     state.id,
     derivedName(parameters.friendlyName || baseName, (_a = parameters.objects) == null ? void 0 : _a[state.id], "Battery"),
     parameters.room,
@@ -171,6 +171,8 @@ function generateBatterySensor(parameters, baseName) {
     "%",
     "measurement"
   );
+  entity.context.entityCategory = "diagnostic";
+  return entity;
 }
 const SIGNAL_STRENGTH_UNITS = /^dBm?$/;
 const RSSI_NAME = /(^|[^a-z])rssi([^a-z]|$)/i;
@@ -204,7 +206,7 @@ function makeIndicator(parameters, stateName, iobType, deviceClass, inverted = f
     return null;
   }
   const sourceObj = parameters.objects[state.id];
-  return new import_binarySensorEntity.BinarySensorEntity(
+  const entity = new import_binarySensorEntity.BinarySensorEntity(
     { ...parameters, friendlyName: derivedName(parameters.friendlyName, sourceObj, label) },
     {
       stateId: state.id,
@@ -214,6 +216,8 @@ function makeIndicator(parameters, stateName, iobType, deviceClass, inverted = f
       inverted
     }
   );
+  entity.context.entityCategory = "diagnostic";
+  return entity;
 }
 function processBattery(parameters, label) {
   return makeIndicator(parameters, "LOWBAT", "LOWBAT", "battery", false, label);
@@ -222,7 +226,7 @@ function connectivityIndicator(parameters, label) {
   const offlineState = parameters.controls.states.find((s) => s.id && (s.name === "UNREACH" || s.name === "OFFLINE"));
   if (offlineState == null ? void 0 : offlineState.id) {
     const sourceObj = parameters.objects[offlineState.id];
-    return new import_binarySensorEntity.BinarySensorEntity(
+    const entity = new import_binarySensorEntity.BinarySensorEntity(
       { ...parameters, friendlyName: derivedName(parameters.friendlyName, sourceObj, label) },
       {
         stateId: offlineState.id,
@@ -231,6 +235,8 @@ function connectivityIndicator(parameters, label) {
         inverted: true
       }
     );
+    entity.context.entityCategory = "diagnostic";
+    return entity;
   }
   return makeIndicator(parameters, "CONNECTED", "CONNECTED", "connectivity", false, label);
 }
