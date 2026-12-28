@@ -1,6 +1,5 @@
 "use strict";
 class DeviceRegistry {
-  adapter;
   entityData;
   sendResponse;
   /**
@@ -12,7 +11,6 @@ class DeviceRegistry {
    * @param options.sendResponse - function to send a response to a client
    */
   constructor(options) {
-    this.adapter = options.adapter;
     this.entityData = options.entityData;
     this.sendResponse = options.sendResponse;
   }
