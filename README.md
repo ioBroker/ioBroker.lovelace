@@ -29,23 +29,20 @@ Used sources are here https://github.com/GermanBluefox/home-assistant-polymer .
 Security must be taken from the current user and not from default_user.
 
 ### Version
-Used version of home-assistant-frontend@20260930.3
+Used version of home-assistant-frontend@20261125.7
 Version of Browser Mod: 3.3.0
 
 ### How to build the new Lovelace version
 First of all, the actual https://github.com/home-assistant/frontend (dev branch) must be **manually** merged into https://github.com/GermanBluefox/home-assistant-polymer.git (***iob*** branch!).
 
 All changes for ioBroker are marked with comment `// IoB`.
-For now (20260930.3) following files were modified:
+For now (20261125.7) following files were modified:
 - `build-scripts/gulp/app.js` - Add new gulp task develop-iob
 - `build-scripts/gulp/rspack.js` - Add new gulp task rspack-dev-app
 - `build-scripts/rspack.cjs` - disable source maps in prod build to reduce emitted file count.
 - `src/data/icons.ts` - keep old icons, for now.
 - `src/data/weather.ts` - add support to display weather icon from url.
 - `src/dialogs/more-info/const.ts` - remove weather state & history, if is image
-- `src/dialogs/more-info/ha-more-info-dialog.ts` - remove entity settings button and tab
-- `src/dialogs/more-info/ha-more-info-history.ts` - remove `show more` link in history
-- `src/dialogs/more-info/ha-more-info-logbook.ts` - remove `show more` link in logbook
 - `src/dialogs/more-info/controls/more-info-weather.ts` - add support to display weather icon from url.
 - `src/dialogs/voice-command-dialog/ha-voice-command-dialog.ts` - disable configuration of voice assistants
 - `src/entrypoints/core.ts` - add no auth option
@@ -84,7 +81,8 @@ After that checkout modified version in `./build` folder. Then.
     ### for next frontend update, update of auto entities card will be necessary!
 -->
 ### **WORK IN PROGRESS**
-* (Garfonso/Claude) Prepared for frontend 20261125: gas devices in the energy settings, and the tools tab "Action history" lists the actions called since the adapter started
+* (Garfonso/Claude) Frontend 20261125.7. Browsers older than Chrome/WebView 67, iOS/Safari 15.4 or Firefox 98 are no longer supported; custom cards that use `ha-formfield`, `ha-list*`, `ha-md-list`, `mwc-list*` or `mwc-formfield` need an update; themes: see [theme migration](docs/en/theme_migration.md#step-2-frontend-update-20261125)
+* (Garfonso/Claude) Gas devices in the energy settings, and the tools tab "Action history" lists the actions called since the adapter started
 * (Garfonso/Claude) Texts and tab title say "ioBroker" instead of "Home Assistant" on https and localhost, too
 * (Garfonso/Claude) The two Browser Mod panels open one after the other without a reload
 

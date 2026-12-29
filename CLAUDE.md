@@ -153,7 +153,7 @@ Persistent module storage moved out of the adapter root into a `storage` folder.
 
 ### WebSocket protocol & the newer frontend
 
-`hass_frontend/` is a **pre-built fork** of Home Assistant's polymer frontend (current `hass_frontend/version.txt` = `20260930.3`, our branch `iob202609`), built from a separate repo (`buildFrontend/build.sh`) — it is not built in this repo. **Prefer backend (this repo) fixes over patching the fork**, so the fork can be re-synced from upstream periodically.
+`hass_frontend/` is a **pre-built fork** of Home Assistant's polymer frontend (current `hass_frontend/version.txt` = `20261125.7`, our branch `iob202611`), built from a separate repo (`buildFrontend/build.sh`) — it is not built in this repo. **Prefer backend (this repo) fixes over patching the fork**, so the fork can be re-synced from upstream periodically.
 
 After copying a new build in, `npm run rename` (`tasks.ts`) puts the ioBroker name into the `.js`/`.html`/`.json` files and writes the precompressed `.br` copy of every file it changed again. The server prefers the `.br` (`_sendStaticFile()`), so a frontend file edited by hand needs its `.br` rewritten too — run `npm run rename` again, it only touches what is out of step.
 
