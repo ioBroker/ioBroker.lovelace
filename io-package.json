@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "lovelace",
-    "version": "7.6.0",
+    "version": "7.7.0",
     "news": {
       "7.7.0": {
         "en": "New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`\nMotion and presence sensors that measure the brightness get an illuminance `sensor`\nNew device type `modeSelect` (roles `level.mode.custom` and `value.mode.custom`): a `select` with the modes of the device\nMedia players can be switched on and off if they have a state with the role `switch.power`; rewind and fast forward of media players and TVs are `button`s\nA `media_player` no longer stays `off` after it was switched on\nNew device type `camera` (role `link.camera`): a `camera`, plus entities for its settings, doorbell, motion zones and snapshot\nThe key buttons of a TV no longer collapse into a single button after a restart\nA camera url that delivers an endless stream no longer fills the memory\nDevices that report their signal strength (role `value.rssi`) get a diagnostic `sensor` for it\nBattery sensors and the indicators of a device (low battery, reachability, error, maintenance, working) are diagnostic entities\nMedia players: album, track and genre as attributes, and the cards show the artist\nThe Assist dialog can talk to ioBroker.assistant, by text and by voice (new setting \"Assistant instance\")",
@@ -93,19 +93,6 @@
         "pl": "Karty własne składające się z kilku plików (jak refreshable-picture-card) znów działają.",
         "uk": "Користувацькі картки з кількох файлів (наприклад, refreshable-picture-card) знову працюють.",
         "zh-cn": "由多个文件组成的自定义卡片（如 refreshable-picture-card）重新可用。"
-      },
-      "7.2.3": {
-        "en": "common.states written as a string is understood again, so such an input_select offers its options.\nWriting lovelace.0.notifications.add creates one notification, not two.",
-        "de": "common.states als String geschrieben wird wieder verstanden, so dass ein solches input_select seine Optionen anbietet.\nEin Schreiben auf lovelace.0.notifications.add erzeugt eine Notification, nicht zwei.",
-        "ru": "common.states, записанный строкой, снова распознаётся, поэтому такой input_select предлагает свои варианты.\nЗапись в lovelace.0.notifications.add создаёт одно уведомление, а не два.",
-        "pt": "common.states escrito como string volta a ser compreendido, pelo que um input_select desses oferece as suas opções.\nEscrever em lovelace.0.notifications.add cria uma notificação, não duas.",
-        "nl": "common.states als tekenreeks wordt weer begrepen, zodat zo'n input_select zijn opties aanbiedt.\nSchrijven naar lovelace.0.notifications.add maakt één melding, geen twee.",
-        "fr": "common.states écrit sous forme de chaîne est à nouveau compris, si bien qu'un tel input_select propose ses options.\nÉcrire dans lovelace.0.notifications.add crée une notification, pas deux.",
-        "it": "common.states scritto come stringa viene compreso di nuovo, così un input_select di questo tipo offre le sue opzioni.\nScrivere su lovelace.0.notifications.add crea una notifica, non due.",
-        "es": "common.states escrito como cadena se vuelve a entender, por lo que un input_select así ofrece sus opciones.\nEscribir en lovelace.0.notifications.add crea una notificación, no dos.",
-        "pl": "common.states zapisany jako łańcuch znaków jest znów rozumiany, więc takie input_select oferuje swoje opcje.\nZapis do lovelace.0.notifications.add tworzy jedno powiadomienie, a nie dwa.",
-        "uk": "common.states, записаний рядком, знову розпізнається, тож такий input_select пропонує свої варіанти.\nЗапис у lovelace.0.notifications.add створює одне повідомлення, а не два.",
-        "zh-cn": "以字符串形式写入的 common.states 重新被识别，这样的 input_select 会提供其选项。\n写入 lovelace.0.notifications.add 只创建一条通知，而不是两条。"
       }
     },
     "titleLang": {
