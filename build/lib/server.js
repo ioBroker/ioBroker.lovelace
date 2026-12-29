@@ -242,6 +242,10 @@ class WebServer {
           const entities = [];
           this._flatJSON(this._lovelaceConfig ? this._lovelaceConfig.views : {}, entities);
           return entities;
+        },
+        resolveUser: (ws) => {
+          var _a;
+          return this._modules.person.getUserIDFromName((_a = ws == null ? void 0 : ws.__auth) == null ? void 0 : _a.username);
         }
       }),
       notifications: new import_persistentNotifications.default({
@@ -1640,7 +1644,7 @@ class WebServer {
         nLines.push(`<script>
 ${hideScript.join("\n")}
 </script>`);
-        nLines.push(`<script type="module">import('${(0, import_cards.staticCardUrl)("browser_mod.js")}');</script>`);
+        nLines.push((0, import_cards.extraModuleScript)((0, import_cards.staticCardUrl)("browser_mod.js"), Number(VERSION.replace(/\D/g, ""))));
       }
       if (template) {
         continue;

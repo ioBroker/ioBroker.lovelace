@@ -1,19 +1,19 @@
 "use strict";
 var import_storage = require("./storage");
-const EMPTY_PREFS = {
-  energy_sources: [],
-  device_consumption: [],
-  device_consumption_water: []
-};
+function completePrefs(prefs) {
+  var _a, _b, _c, _d;
+  return {
+    ...prefs,
+    energy_sources: (_a = prefs == null ? void 0 : prefs.energy_sources) != null ? _a : [],
+    device_consumption: (_b = prefs == null ? void 0 : prefs.device_consumption) != null ? _b : [],
+    device_consumption_water: (_c = prefs == null ? void 0 : prefs.device_consumption_water) != null ? _c : [],
+    device_consumption_gas: (_d = prefs == null ? void 0 : prefs.device_consumption_gas) != null ? _d : []
+  };
+}
 class EnergyModule {
   adapter;
   sendResponse;
-  _prefs = {
-    ...EMPTY_PREFS,
-    energy_sources: [],
-    device_consumption: [],
-    device_consumption_water: []
-  };
+  _prefs = completePrefs();
   constructor(options) {
     this.adapter = options.adapter;
     this.sendResponse = options.sendResponse;
@@ -21,13 +21,8 @@ class EnergyModule {
   async init() {
     const storage = await this.adapter.getObjectAsync(`${import_storage.STORAGE_PREFIX}energyPrefs`);
     const native = storage == null ? void 0 : storage.native;
-    this._prefs = (native == null ? void 0 : native.prefs) || {
-      ...EMPTY_PREFS,
-      energy_sources: [],
-      device_consumption: [],
-      device_consumption_water: []
-    };
-    this._prefs.energy_sources = this._processEnergySources(this._prefs.energy_sources || []);
+    this._prefs = completePrefs(native == null ? void 0 : native.prefs);
+    this._prefs.energy_sources = this._processEnergySources(this._prefs.energy_sources);
     this.adapter.log.debug("modules/energyModule: init done.");
   }
   async _save() {
@@ -159,11 +154,12 @@ class EnergyModule {
     return {
       energy_sources: this._prefs.energy_sources.map(() => []),
       device_consumption: this._prefs.device_consumption.map(() => []),
-      device_consumption_water: this._prefs.device_consumption_water.map(() => [])
+      device_consumption_water: this._prefs.device_consumption_water.map(() => []),
+      device_consumption_gas: this._prefs.device_consumption_gas.map(() => [])
     };
   }
   processMessage(ws, message) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     if (!String(message.type).startsWith("energy/")) {
       return false;
     }
@@ -183,7 +179,8 @@ class EnergyModule {
             (_a = message.energy_sources) != null ? _a : this._prefs.energy_sources
           ),
           device_consumption: (_b = message.device_consumption) != null ? _b : this._prefs.device_consumption,
-          device_consumption_water: (_c = message.device_consumption_water) != null ? _c : this._prefs.device_consumption_water
+          device_consumption_water: (_c = message.device_consumption_water) != null ? _c : this._prefs.device_consumption_water,
+          device_consumption_gas: (_d = message.device_consumption_gas) != null ? _d : this._prefs.device_consumption_gas
         };
         this._prefs = updated;
         void this._save();
