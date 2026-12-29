@@ -1,9 +1,9 @@
 {
-  "maplibre-gl-worker.js": "/frontend_es5/maplibre-gl-worker.20260930.3.js",
-  "authorize.js": "/frontend_es5/authorize.38edf59e2f8ab43d.js",
-  "custom-panel.js": "/frontend_es5/custom-panel.480aab51e4f41752.js",
-  "app.js": "/frontend_es5/app.036e00ae6f5ab51d.js",
-  "core.js": "/frontend_es5/core.84458eba591763e0.js",
-  "service-worker.js": "/frontend_es5/service-worker.b83ddccd05eee3e0.js",
-  "onboarding.js": "/frontend_es5/onboarding.dca3703de72f9be8.js"
+  "service-worker.js": "/frontend_es5/service-worker.badf6d0b19403132.js",
+  "onboarding.js": "/frontend_es5/onboarding.97e727bf65156483.js",
+  "maplibre-gl-worker.js": "/frontend_es5/maplibre-gl-worker.20261125.7.js",
+  "authorize.js": "/frontend_es5/authorize.59860d163e01ae2e.js",
+  "custom-panel.js": "/frontend_es5/custom-panel.a536e2922d9becbe.js",
+  "app.js": "/frontend_es5/app.1eb98f384f7cf8a9.js",
+  "core.js": "/frontend_es5/core.360b32a2378115cb.js"
 }
