@@ -73,7 +73,7 @@ After that checkout modified version in `./build` folder. Then.
 5. `pnpm install` (the frontend migrated from Yarn to pnpm; if pnpm is missing, `corepack enable` or `npm i -g pnpm@<version>`, the version is the `packageManager` entry of the frontend's `package.json`).
 6. `pnpm exec gulp build-app` for release or `pnpm exec gulp develop-iob` for the debugging version. To build web after changes you can call `pnpm exec gulp webpack-dev-app` for faster build, but you need to call `build-app` anyway after the version is ready for use.
 7. run script `hass_frontend/static_cards/newFrontend.sh` in adapter repo to update frontend (it assumes that the two repositories are next to each other in the same folder, if not, please adjust script, preferably with some parameter handling and make a PR, thanks :smile: )
-8. Run `npm run rename` (renames and rewrites the copied frontend for ioBroker; it replaced the former `gulp rename` task).
+8. Run `npm run rename` (renames and rewrites the copied frontend for ioBroker and compresses the rewritten files again; it replaced the former `gulp rename` task).
 9. Update the version in `README.md`.
 
 ## Changelog
@@ -85,6 +85,7 @@ After that checkout modified version in `./build` folder. Then.
 -->
 ### **WORK IN PROGRESS**
 * (Garfonso/Claude) Prepared for frontend 20261125: gas devices in the energy settings, and the tools tab "Action history" lists the actions called since the adapter started
+* (Garfonso/Claude) Texts and tab title say "ioBroker" instead of "Home Assistant" on https and localhost, too
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`

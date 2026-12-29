@@ -6,7 +6,7 @@
  * That only works with erasable syntax - no `enum`, no `namespace`, no `import x = require()` -
  * and, because the package has no `"type": "module"`, with `require()` instead of `import`.
  *
- *   npm run rename            patch a freshly copied hass_frontend (branding, relative paths)
+ *   npm run rename            patch a freshly copied hass_frontend (branding, relative paths, compressed copies)
  *   npm run prepareDevserver  write the objects from test/testData into the dev-server
  *   npm run updateDevserver   update js-controller and the adapters of the dev-server
  */
@@ -16,10 +16,12 @@
 import type * as NodeFs from 'node:fs';
 import type * as NodePath from 'node:path';
 import type * as NodeChildProcess from 'node:child_process';
+import type * as NodeZlib from 'node:zlib';
 
 const fs: typeof NodeFs = require('node:fs');
 const path: typeof NodePath = require('node:path');
 const cp: typeof NodeChildProcess = require('node:child_process');
+const zlib: typeof NodeZlib = require('node:zlib');
 
 const devServerPath = path.join(__dirname, '.dev-server/default');
 const devServerIoBrokerPath = path.join(devServerPath, 'node_modules/iobroker.js-controller/iobroker.js');
@@ -65,18 +67,50 @@ function removeTemplateScripts(text: string): string {
 }
 
 /**
+ * Brings the precompressed copy of a frontend file in line with the file itself.
+ *
+ * The build writes a `.br` next to every larger file and the server prefers that copy (`_sendStaticFile()` in
+ * server.ts). Without this step a browser that accepts brotli - every current one, on https and on localhost -
+ * would still get the file as it was before it was patched here.
+ *
+ * @param fileName the uncompressed file
+ * @param content current content of that file
+ * @returns true if the compressed copy was written again
+ */
+function syncBrotli(fileName: string, content: Buffer): boolean {
+    const brotliName = `${fileName}.br`;
+    if (!fs.existsSync(brotliName) || zlib.brotliDecompressSync(fs.readFileSync(brotliName)).equals(content)) {
+        return false;
+    }
+    fs.writeFileSync(
+        brotliName,
+        zlib.brotliCompressSync(content, {
+            params: {
+                [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_MAX_QUALITY,
+                [zlib.constants.BROTLI_PARAM_SIZE_HINT]: content.length,
+            },
+        }),
+    );
+    return true;
+}
+
+/**
  * Patches the frontend copied into hass_frontend: replaces the Home Assistant branding, makes the paths in
- * index.html relative and deletes files that are not needed.
+ * index.html relative, compresses the patched files again and deletes files that are not needed.
+ *
+ * It may run more than once: a file that is patched already only gets its compressed copy checked.
  */
 function rename(): void {
     const frontendPath = path.join(__dirname, 'hass_frontend');
+    let compressed = 0;
     filesWalk(frontendPath, fileName => {
         // skip static cards
         if (path.relative(frontendPath, fileName).split(path.sep).includes('static_cards')) {
             return;
         }
         if (fileName.endsWith('.js') || fileName.endsWith('.html') || fileName.endsWith('.json')) {
-            const text = fs.readFileSync(fileName).toString('utf-8');
+            let content = fs.readFileSync(fileName);
+            const text = content.toString('utf-8');
             let newText = text.replace(/Home Assistant/g, 'ioBroker');
             newText = newText.replace(
                 /https:\/\/www.home-assistant.io\/images\/merchandise\/shirt-frontpage.png/g,
@@ -119,7 +153,11 @@ function rename(): void {
 
             if (newText !== text) {
                 console.log(`File ${fileName} patched.`);
-                fs.writeFileSync(fileName, newText);
+                content = Buffer.from(newText, 'utf-8');
+                fs.writeFileSync(fileName, content);
+            }
+            if (syncBrotli(fileName, content)) {
+                compressed++;
             }
         } else if (fileName.endsWith('.py') || fileName.endsWith('.gz') || path.basename(fileName) === '.DS_Store') {
             console.log(`${fileName} deleted`);
@@ -132,6 +170,7 @@ function rename(): void {
     } else {
         fs.writeFileSync(path.join(frontendPath, 'static/images/image.jpg'), image);
     }
+    console.log(`${compressed} compressed copies (.br) written again.`);
 }
 
 /**
