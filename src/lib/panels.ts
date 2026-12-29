@@ -71,6 +71,10 @@ const panels = {
     // browser_mod 3.x split its old single panel in two: the settings of this browser, and the
     // configuration of all browsers (which lives in the integration page in Home Assistant, a place
     // we do not have - it is a panel of its own here, reachable from the browser panel).
+    // Both files declare their names at the top level. Loaded as plain scripts (js_url) they share
+    // one scope, so the panel opened second stopped with "Identifier ... has already been declared"
+    // and stayed empty until the page was reloaded. As a module (module_url) each has its own scope;
+    // the frontend takes module_url in its modern build and js_url in the legacy one.
     'browser-mod': {
         component_name: 'custom',
         icon: 'mdi:server',
@@ -78,6 +82,7 @@ const panels = {
         config: {
             _panel_custom: {
                 name: 'browser-mod-browser-panel',
+                module_url: staticCardUrl('browser_mod_browser_panel.js'),
                 js_url: staticCardUrl('browser_mod_browser_panel.js'),
             },
         },
@@ -94,6 +99,7 @@ const panels = {
         config: {
             _panel_custom: {
                 name: 'browser-mod-config-panel',
+                module_url: staticCardUrl('browser_mod_config_panel.js'),
                 js_url: staticCardUrl('browser_mod_config_panel.js'),
             },
         },
