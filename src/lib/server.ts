@@ -76,6 +76,7 @@ import {
 } from './authSessions';
 import { panelsForUser, requiresAdmin } from './adminCommands';
 import { FORGOT_PASSWORD_PATH, forgotPasswordPage } from './forgotPassword';
+import { collectHealth, type HealthFinding } from './health';
 import MediaSourceModule from './modules/mediaSource';
 import SearchModule from './modules/search';
 import ImageModule from './modules/image';
@@ -319,6 +320,8 @@ class WebServer {
     private _clearInterval: ioBroker.Interval | null | undefined;
     private _sunInterval: ioBroker.Interval | null | undefined;
     private _sunLocationWarned: boolean | undefined;
+    /** the entities are read and the server answers */
+    private _ready = false;
     private _updateTimer: ioBroker.Timeout | null | undefined;
 
     /**
@@ -588,6 +591,7 @@ class WebServer {
                 }
                 // keep the synthetic sun.sun entity (elevation/azimuth/next_*) up to date
                 this._sunInterval = this.adapter.setInterval(() => this._updateSunEntity(), 60000);
+                this._ready = true;
                 this.adapter.setState('info.readyForClients', true, true);
                 this.log.debug('Initialization done.');
             })
@@ -2207,6 +2211,31 @@ class WebServer {
             configs.push({ name: this._modules.dashboard.mainDashboardName(), config: this._lovelaceConfig });
         }
         return configs.concat(this._modules.dashboard.listConfigs());
+    }
+
+    /**
+     * Internal: what the adapter reports to the system health of admin (`getHealth` in main.ts): a dashboard
+     * that shows an entity which does not exist, a history instance that is gone or disabled.
+     *
+     * @returns the findings, see src/lib/health.ts
+     */
+    getHealth(): Promise<HealthFinding[]> {
+        const dashboards = [
+            {
+                id: 'lovelace',
+                name: this._modules.dashboard.mainDashboardName(),
+                config: this._lovelaceConfig || { views: [] },
+            },
+            // the config of a dashboard that was deleted is still stored, but nobody sees it
+            ...this._modules.dashboard.listConfigs().filter((dashboard: { deleted?: boolean }) => !dashboard.deleted),
+        ];
+        return collectHealth({
+            ready: this._ready,
+            entityIds: entityData.entities.map((entity: { entity_id: string }) => entity.entity_id),
+            dashboards,
+            history: this.adapter.config.history,
+            getObject: id => this.adapter.getForeignObjectAsync(id),
+        });
     }
 
     /**
@@ -4330,6 +4359,7 @@ class WebServer {
      */
     destroy(cb?: () => void) {
         this._unsubscribeOwnStates();
+        this._ready = false;
         this.adapter.setState('info.readyForClients', false, true);
         this._saveAuth(() => {
             this.adapter.unsubscribeForeignObjects('*');

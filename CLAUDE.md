@@ -200,6 +200,11 @@ The WS `get_states` handler returns `_getFrontendStates()` — a clean array of 
 ### Instance settings: QR code for the ioBroker Visu app
 The tab "App" of `admin/jsonConfig.json5` shows a `qrCodeSendTo`; the command `qrCode` (`main.ts`, `src/lib/visuApp.ts`) builds its text: base64 of `iotConfig|port:…|ips:…|cu:…|cp:…|https:…|auth:…`. The ioBroker.pro account (`cu`/`cp`) is `protectedNative` of cloud and iot, so the adapter cannot read it: a running cloud instance is asked to build the whole line (`sendTo(cloud, 'qrCode', { instance: 'lovelace.0' })`), otherwise the account stays empty. The answer can carry a password, so only a caller from `system.adapter.admin.*` gets it. With `auth` and `secure` together cloud refuses (`error_ssl`, as the web adapter does); the line without the account is shown then.
 
+### System health of admin
+`common.supportedMessages.health` makes admin send `getHealth` during its deep check; `collectHealth()` in `src/lib/health.ts` answers with findings (contract: `AdapterHealthFinding` in admin, `src/lib/health/adapters.ts` — at most 20, title ≤ 120 and message ≤ 500 characters, texts in all languages). Reported: a dashboard that names entities which do not exist (one finding per dashboard) and a history instance that is missing or disabled. A finding is a condition: it is gone when it is no longer reported.
+
+The entities of a dashboard are read only from the fields meant for one (`entity`, `entities`, `entity_id`, `camera_image`, `image_entity`), not from every string: the name of a service (`light.turn_on`) or of a file (`image.png`) looks like an entity_id, and a wrong finding would stay on the page. Nothing is said about the dashboards while the entities are not read.
+
 ### Build configuration
 `.buildconfig.json` controls the TypeScript build via `build-adapter`:
 - `typescriptOutDir: "build"` — compiled JS goes to `build/`
@@ -222,7 +227,7 @@ TypeScript is 7.1 and comes with `@iobroker/ox-config` (a peer dependency), so i
 
 **Unit tests** are TypeScript (`src/**/*.test.ts`), run via `npm run test:ts` (= `npm run test:unit`) using mocha + tsx + Chai + Sinon (tsx does not check types, `npm run check` does). `test/ts-env-setup.js` and `test/mocha.setup.js` are required hooks. `dataSingleton` is typically reset/mocked between tests. Run one file with the `npx mocha --require ... src/lib/.../x.test.ts` form shown above.
 
-**Integration tests** in `test/integration` (objects loaded from `test/testData/*.json`) use the `@iobroker/testing` harness, which spins up a real in-process adapter. They take several minutes and need no separate dev-server — run `npm run test:integration`.
+**Integration tests** in `test/integration` (objects loaded from `test/testData/*.json`) use the `@iobroker/testing` harness, which spins up a real in-process adapter. They take several minutes and need no separate dev-server — run `npm run test:integration`. The harness keeps its database between runs (`/tmp/test-iobroker.lovelace`): `system.adapter.lovelace.0` there carries the `common` of an earlier `io-package.json`, so test what `io-package.json` says in a unit test, not on that object.
 
 After making changes, run lint + unit + integration: `npm run lint`, `npm run test:unit`, `npm run test:integration`.
 

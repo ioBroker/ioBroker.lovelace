@@ -9,6 +9,7 @@
 * [Für KI-Agenten und Skripte](#für-ki-agenten-und-skripte)
 * [Anmeldung und Benutzer](#anmeldung-und-benutzer)
 * [ioBroker-Visu-App](#iobroker-visu-app)
+* [Systemzustand im Admin](#systemzustand-im-admin)
 * [Fehlersuche](#fehlersuche)
 
 ## Benachrichtigungen
@@ -174,6 +175,14 @@ Ein neues Passwort beendet alle Anmeldungen dieses Benutzers in Lovelace.
 
 ## ioBroker-Visu-App
 Die ioBroker-Visu-App (iOS und Android) kann Lovelace anzeigen. In den Instanzeinstellungen zeigt der Tab „App“ einen QR-Code für den Tab „Lokal“ der App; er enthält Adresse und Port dieser Instanz. Läuft eine Cloud-Instanz, enthält der Code auch deren ioBroker.pro-Konto samt Passwort, also nicht weitergeben. Mit „Authentifizierung“ und https zusammen schreibt die Cloud-Instanz ihr Konto nicht in den Code.
+
+## Systemzustand im Admin
+Der Adapter meldet an die Seite „Systemzustand“ des Admin, was nur er weiß:
+
+* ein Dashboard zeigt Entitäten, die es nicht gibt (die Karte meldet „Entität nicht gefunden“), mit den Entitäten und der Ansicht, in der sie stehen
+* die für den Verlauf gewählte Instanz gibt es nicht oder sie ist deaktiviert
+
+Eine Meldung verschwindet, sobald der Fehler behoben ist. Eine Entität ohne Wert ist keine Meldung: sie wird als „unbekannt“ angezeigt.
 
 ## Fehlersuche
 Wenn der YAML-Code kaputt ist und eine leere Seite erscheint, aber das obere Menü noch da ist, kann man im Menü den Bearbeitungsmodus aktivieren (falls noch nicht aktiv) und dann über das Menü den „RAW Yaml Editor“ öffnen, in dem der vollständige YAML-Code steht und bereinigt werden kann.

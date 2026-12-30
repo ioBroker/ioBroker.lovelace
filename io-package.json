@@ -154,7 +154,8 @@
     "messagebox": true,
     "supportedMessages": {
       "help": true,
-      "stateUsages": true
+      "stateUsages": true,
+      "health": true
     },
     "connectionType": "local",
     "dataSource": "push",

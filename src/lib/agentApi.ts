@@ -104,6 +104,7 @@ export const AGENT_COMMANDS: AgentCommand[] = [
     { command: 'setDashboardConfig', write: true },
     { command: 'getCardTypes', write: false },
     { command: 'getStateUsages', write: false },
+    { command: 'getHealth', write: false },
     { command: 'getScreens', write: false, standard: 'screen.getScreens' },
     { command: 'show', write: true, standard: 'screen.show' },
     { command: 'hide', write: true, standard: 'screen.hide' },
@@ -149,6 +150,8 @@ Commands (sendTo lovelace.0):
   {cards: [{type, file, version?}]}. The cards of the Home Assistant frontend itself are always there and are
   not listed.
 - getStateUsages {ids?}: where the given ioBroker states are used, for the object browser of the admin.
+- getHealth {}: what is wrong right now, for the system health of the admin: dashboards that show entities
+  which do not exist, a history instance that is gone or disabled.
 - send {message, title?} (reaches the user): a notification in the drawer of the frontend.
 
 Every open browser is a screen (family ${'`screen`'} of the catalog): something can be shown on it for a while and

@@ -252,6 +252,17 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                             }),
                             obj.callback,
                         );
+                } else if (obj.command === 'getHealth') {
+                    // admin asks every instance with common.supportedMessages.health during its deep check
+                    if (obj.callback) {
+                        const send = (findings: unknown): void =>
+                            adapter.sendTo(obj.from, obj.command, findings as ioBroker.MessagePayload, obj.callback);
+                        // no server yet: nothing is known, so nothing is reported
+                        (adapter.apiServer ? adapter.apiServer.getHealth() : Promise.resolve([])).then(send, e => {
+                            adapter.log.warn(`Cannot collect the findings for the system health: ${e}`);
+                            send([]);
+                        });
+                    }
                 } else if (obj.command === 'regenerateEntityIds') {
                     const format = (obj.message as { format?: string } | undefined)?.format;
                     void adapter.apiServer

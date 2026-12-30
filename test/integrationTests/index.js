@@ -39,6 +39,7 @@ const frontend_20261125_tests = require('./frontend_20261125_tests');
 const settings_pages_tests = require('./settings_pages_tests');
 const auth_tests = require('./auth_tests');
 const visu_app_tests = require('./visu_app_tests');
+const health_tests = require('./health_tests');
 
 exports.runTests = function (suite) {
     alarm_control_tests.runTests(suite);
@@ -81,4 +82,5 @@ exports.runTests = function (suite) {
     settings_pages_tests.runTests(suite);
     auth_tests.runTests(suite);
     visu_app_tests.runTests(suite);
+    health_tests.runTests(suite);
 };
