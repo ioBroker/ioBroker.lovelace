@@ -30,7 +30,7 @@ Security must be taken from the current user and not from default_user.
 
 ### Version
 Used version of home-assistant-frontend@20261125.7
-Version of Browser Mod: 3.3.0
+Version of Browser Mod: 3.6.1
 
 ### How to build the new Lovelace version
 First of all, the actual https://github.com/home-assistant/frontend (dev branch) must be **manually** merged into https://github.com/GermanBluefox/home-assistant-polymer.git (***iob*** branch!).
@@ -85,6 +85,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) Gas devices in the energy settings, and the tools tab "Action history" lists the actions called since the adapter started
 * (Garfonso/Claude) Texts and tab title say "ioBroker" instead of "Home Assistant" on https and localhost, too
 * (Garfonso/Claude) The two Browser Mod panels open one after the other without a reload
+* (Garfonso/Claude) Browser Mod 3.6.1
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`
