@@ -4,7 +4,7 @@ var import_screenApi = require("../screenApi");
 var import_storage = require("./storage");
 const entityData = require("../../../lib/dataSingleton");
 const instancesPath = "instances.";
-const BROWSER_MOD_VERSION = "3.3.0";
+const BROWSER_MOD_VERSION = "3.6.1";
 class BrowserModModule {
   /** Version reported to the browser_mod frontend, see BROWSER_MOD_VERSION. */
   static VERSION = BROWSER_MOD_VERSION;

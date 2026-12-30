@@ -83,6 +83,7 @@ var import_panels = __toESM(require("./panels"));
 var import_template = __toESM(require("./modules/template"));
 var import_condition = __toESM(require("./modules/condition"));
 var import_compat = __toESM(require("./modules/compat"));
+var import_systemHealth = __toESM(require("./modules/systemHealth"));
 var import_mediaSource = __toESM(require("./modules/mediaSource"));
 var import_search = __toESM(require("./modules/search"));
 var import_image = __toESM(require("./modules/image"));
@@ -274,7 +275,8 @@ class WebServer {
       deviceRegistry: new import_deviceRegistry.default({
         adapter: this.adapter,
         entityData,
-        sendResponse: (ws, id, result) => this._sendResponse(ws, id, result)
+        sendResponse: (ws, id, result) => this._sendResponse(ws, id, result),
+        getObject: (id) => this._objectData.objects[id]
       }),
       areaRegistry: new import_areaRegistry.default({
         adapter: this.adapter,
@@ -318,6 +320,11 @@ class WebServer {
       }),
       compat: new import_compat.default({
         sendResponse: (ws, id, result) => this._sendResponse(ws, id, result)
+      }),
+      systemHealth: new import_systemHealth.default({
+        adapter: this.adapter,
+        isAdmin: async (ws) => (await this._getCurrentUser(ws)).is_admin,
+        getEntityCount: () => entityData.entities.length
       }),
       mediaSource: new import_mediaSource.default({
         adapter: this.adapter,
@@ -1756,7 +1763,9 @@ ${hideScript.join("\n")}
         "todo",
         "energy",
         "notify.html5",
-        "logbook"
+        "logbook",
+        // the dialog "System information" (Settings -> Repairs) only asks with this
+        "system_health"
       ],
       // example: -> seems to be much more complex. hm.
       // ["default_config", "input_number", "device_automation", "homeassistant_alerts", "api", "script", "trace", "image_upload", "light", "stream", "application_credentials", "tts.google_translate", "number", "network", "switch.dlink", "yamaha_musiccast", "zone", "ssdp", "dhcp", "radio_browser", "websocket_api", "sensor.energy", "scene.homeassistant", "auth", "sun", "switch", "analytics", "select", "cloud", "frontend", "logger", "my", "switch_as_x", "lovelace", "media_player", "mobile_app", "person", "backup", "intent", "input_select", "dlink", "hardware", "repairs", "webhook", "notify.mobile_app", "input_boolean", "tts", "weather.met", "sensor.ondilo_ico", "switch.yamaha_musiccast", "scene", "file_upload", "sensor.sun", "input_datetime", "light.switch_as_x", "met", "homeassistant", "stt", "map", "timer", "automation", "search", "http", "persistent_notification", "logbook", "system_log", "accuweather", "input_text", "number.yamaha_musiccast", "media_player.yamaha_musiccast", "sensor", "ondilo_ico", "conversation", "energy", "input_button", "bluetooth", "sensor.accuweather", "blueprint", "schedule", "tag", "system_health", "zeroconf", "weather", "recorder", "assist_pipeline", "onboarding", "counter", "notify", "diagnostics", "select.yamaha_musiccast", "history", "media_source", "config", "weather.accuweather", "usb"],
@@ -2052,11 +2061,7 @@ ${hideScript.join("\n")}
     const now = Date.now();
     this.log.debug(`[Auth] ${JSON.stringify(req.body)}`);
     if (req.body.action === "revoke") {
-      const flowId = Object.keys(this._auth_flows).find(
-        (flowId2) => this._auth_flows[flowId2].refresh_token === req.body.refresh_token
-      );
-      if (flowId) {
-        delete this._auth_flows[flowId];
+      if (this._revokeSession(req.body.token || req.body.refresh_token)) {
         res.status(200).json({ result: "revoked" });
       } else {
         res.status(404).json({ result: "not exists" });
@@ -2206,6 +2211,28 @@ ${hideScript.join("\n")}
     };
   }
   /**
+   * End a session (logout): its tokens are no longer accepted and its open connections are closed.
+   *
+   * @param token the refresh token of the session
+   * @returns whether there was such a session
+   */
+  _revokeSession(token) {
+    var _a;
+    const flowId = typeof token === "string" && token ? Object.keys(this._auth_flows).find((id) => this._auth_flows[id].refresh_token === token) : void 0;
+    if (!flowId) {
+      return false;
+    }
+    delete this._auth_flows[flowId];
+    this._saveAuth();
+    (_a = this._wss) == null ? void 0 : _a.clients.forEach((client) => {
+      var _a2;
+      if (((_a2 = client.__auth) == null ? void 0 : _a2.flowId) === flowId) {
+        client.close();
+      }
+    });
+    return true;
+  }
+  /**
    * Initialize the webserver (i.e., setup routes and stuff)
    */
   _init() {
@@ -2298,6 +2325,11 @@ ${hideScript.join("\n")}
       { code: "grant_type", maxCount: 1 }
     ]);
     this._app.post("/auth/token", cpUpload, (req, res) => this.onAuth(req, res));
+    this._app.post("/auth/revoke", cpUpload, (req, res) => {
+      var _a;
+      this._revokeSession((_a = req.body) == null ? void 0 : _a.token);
+      res.status(200).json({});
+    });
     const pagesWithAuth = [/^\/adapter\//, /^\/state\//, /^\/api\/history\//, /^\/api\/calendars\//];
     this._app.use((req, res, next) => {
       if (req.url.includes("authorize.html")) {
@@ -2477,8 +2509,13 @@ ${hideScript.join("\n")}
     this._app.get("/api/map_tiles/fonts/:fontstack/:range", async (req, res) => {
       await this._modules.mapTiles.serveGlyphs(req, res);
     });
-    this._app.get("/api/history/period/:start", async (req, res) => {
-      void this._modules.history.processRequest(req, res);
+    this._app.get("/api/history/period/:start", (req, res) => {
+      this._modules.history.processRequest(req, res).catch((err) => {
+        this.log.warn(`History request ${req.url} failed: ${String(err)}`);
+        if (!res.headersSent) {
+          res.status(500).json({ message: "History request failed" });
+        }
+      });
     });
     this._app.get("/api/camera_proxy_stream/:entity_id", async (req, res) => {
       await this._modules.image.replyWithImage(req, res);
@@ -2758,14 +2795,17 @@ ${hideScript.join("\n")}
    * Read translations from the filesystem.
    *
    * @param lang language to read the translations in
+   * @param category the kind of translations the frontend asks for, e.g. `system_health`
    * @returns translations as object
    */
-  _getTranslations(lang) {
+  _getTranslations(lang, category) {
+    const own = category === "system_health" ? this._modules.systemHealth.getTranslations(lang) : void 0;
     if (!lang || !["de", "en", "ru"].includes(lang)) {
       lang = "en";
     }
+    const resources = require(`../../lib/translations/${lang}.json`);
     return {
-      resources: require(`../../lib/translations/${lang}.json`)
+      resources: own ? { ...resources, ...own } : resources
     };
   }
   /**
@@ -3019,7 +3059,7 @@ ${hideScript.join("\n")}
         );
       } else if (message.type === "frontend/get_translations") {
         this.log.debug(`Get translations: ${message.language}`);
-        this._sendResponse(ws, message.id, this._getTranslations(message.language));
+        this._sendResponse(ws, message.id, this._getTranslations(message.language, message.category));
       } else if (message.type === "frontend/get_icons") {
         this._sendResponse(ws, message.id, { resources: {} });
       } else if (message.type === "lovelace/info") {
