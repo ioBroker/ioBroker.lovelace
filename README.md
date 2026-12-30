@@ -61,7 +61,7 @@ For now (20261125.7) following files were modified:
 - `src/panels/config/config-sections.ts` - hide integrations tab in devices & services, land devices & services tile on /config/devices.
 - `src/panels/config/tools/ha-panel-tools.ts` - remove yaml, events and assist tabs from developer tools.
 - `src/panels/config/tools/tools-router.ts` - default to states tab (yaml removed).
-- `src/panels/config/info/ha-config-info.ts` - hide doc/credits/community/license links in about (keep keyboard shortcuts).
+- `src/panels/config/info/ha-config-info.ts` - hide doc/credits/community/license links and the Open Home Foundation card in about (keep keyboard shortcuts).
 - `src/panels/config/lovelace/dashboards/ha-config-lovelace-dashboards.ts` - show fixed panels (incl. browser-mod) in built-in dashboards list.
 - `src/panels/profile/ha-profile-dashboard.ts` - hide security tab in user profile.
 - `src/util/documentation-url.ts` - for link to iobroker help instead of home assistant.
