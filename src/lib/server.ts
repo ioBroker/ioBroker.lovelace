@@ -1074,6 +1074,10 @@ class WebServer {
             this.log.warn('Invalid service call. Make sure service looks like domain.service_name');
             return;
         }
+        // The data is optional: `hass.callService(domain, service, undefined, target)` sends none.
+        if (!data.service_data || typeof data.service_data !== 'object') {
+            data.service_data = {};
+        }
 
         if (data.domain === 'system_log' && data.service === 'write') {
             this.log.info(`Log from UI ${data.service_data.message}`);
@@ -3642,7 +3646,7 @@ class WebServer {
         }
 
         //connection is up, let's add a simple event
-        ws.on('message', async (message: any, isBinary: boolean) => {
+        const onMessage = async (message: any, isBinary: boolean): Promise<void> => {
             //this.log.debug('PRO-debug: ws message received');
             // The only binary messages are the microphone of a voice request, see ConversationModule.
             if (isBinary) {
@@ -3937,6 +3941,30 @@ class WebServer {
                     );
                 }
             }
+        };
+
+        // A message the adapter cannot cope with must not end it: what is thrown in the handler is a
+        // rejection nobody handles, and that terminates the process.
+        ws.on('message', (message: any, isBinary: boolean) => {
+            onMessage(message, isBinary).catch((e: any) => {
+                let request: { id?: unknown; type?: unknown } = {};
+                try {
+                    request = isBinary ? {} : JSON.parse(String(message));
+                } catch {
+                    // not even JSON
+                }
+                this.log.warn(`Request ${String(request.type)} failed: ${e?.stack || e}`);
+                if (request.id !== undefined && ws.readyState === WebSocket.OPEN) {
+                    ws.send(
+                        JSON.stringify({
+                            id: Number(request.id),
+                            type: 'result',
+                            success: false,
+                            error: { code: 'unknown_error', message: String(e?.message || e) },
+                        }),
+                    );
+                }
+            });
         });
 
         ws.on('close', () => {

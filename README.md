@@ -100,6 +100,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) A history request that names no entity no longer ends the adapter
 * (Garfonso/Claude) A login lasts as long as it is used (30 days without use) instead of ending after the "Login timeout"; a new password or a disabled user ends it
 * (Garfonso/Claude) Settings and changes of the configuration are refused for users who are no administrators, and a picture upload needs a login
+* (Garfonso/Claude) A service call without data or a request the adapter cannot cope with no longer ends the adapter
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`
