@@ -94,6 +94,12 @@ function syncBrotli(fileName: string, content: Buffer): boolean {
     return true;
 }
 
+/** Where the login page of Home Assistant sends somebody who forgot the password ... */
+const HA_FORGOT_PASSWORD_URL = 'https://www.home-assistant.io/docs/locked_out/#forgot-password';
+/** ... and where ours does: the passwords are those of the ioBroker users. */
+const FORGOT_PASSWORD_URL =
+    'https://github.com/ioBroker/ioBroker.lovelace/blob/master/docs/en/features.md#forgot-your-password';
+
 /**
  * Patches the frontend copied into hass_frontend: replaces the Home Assistant branding, makes the paths in
  * index.html relative, compresses the patched files again and deletes files that are not needed.
@@ -150,6 +156,8 @@ function rename(): void {
 
             //auth error translations:
             newText = newText.replace(/authorize.form.providers.homeassistant/g, 'authorize.form.providers.iobroker');
+            // "Forgot password?" of the login page: the passwords are the ones of the ioBroker users
+            newText = newText.replaceAll(HA_FORGOT_PASSWORD_URL, FORGOT_PASSWORD_URL);
 
             if (newText !== text) {
                 console.log(`File ${fileName} patched.`);

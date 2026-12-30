@@ -3055,6 +3055,15 @@ class WebServer {
                     req.url.replace(/.*\/static\/icons\//, ''),
                     `public, max-age=${staticOptions.maxAge}`,
                 );
+            } else if (req.url.includes('/static/images/home-assistant-logo-loading.svg')) {
+                // the launch screen shows the logo of ioBroker, not the one the frontend brings
+                this._sendStaticFile(
+                    req,
+                    res,
+                    path.join(__dirname, '../../assets/images'),
+                    'logo-loading.svg',
+                    `public, max-age=${staticOptions.maxAge}`,
+                );
             } else if (req.url.includes('/images/')) {
                 //static images:
                 this._sendStaticFile(
