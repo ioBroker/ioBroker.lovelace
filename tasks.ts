@@ -96,9 +96,11 @@ function syncBrotli(fileName: string, content: Buffer): boolean {
 
 /** Where the login page of Home Assistant sends somebody who forgot the password ... */
 const HA_FORGOT_PASSWORD_URL = 'https://www.home-assistant.io/docs/locked_out/#forgot-password';
-/** ... and where ours does: the passwords are those of the ioBroker users. */
-const FORGOT_PASSWORD_URL =
-    'https://github.com/ioBroker/ioBroker.lovelace/blob/master/docs/en/features.md#forgot-your-password';
+/**
+ * ... and where ours does: a page of the adapter (FORGOT_PASSWORD_PATH in src/lib/forgotPassword.ts) that says in
+ * the language of the browser how the password of an ioBroker user is set.
+ */
+const FORGOT_PASSWORD_URL = '/auth/forgot_password';
 
 /**
  * Patches the frontend copied into hass_frontend: replaces the Home Assistant branding, makes the paths in

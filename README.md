@@ -102,7 +102,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) Settings and changes of the configuration are refused for users who are no administrators, and a picture upload needs a login
 * (Garfonso/Claude) A service call without data or a request the adapter cannot cope with no longer ends the adapter
 * (Garfonso/Claude) Instance settings: tab "App" with the QR code for the ioBroker Visu app
-* (Garfonso/Claude) "Forgot password?" of the login page leads to the documentation of the adapter, and the launch screen shows the ioBroker logo
+* (Garfonso/Claude) "Forgot password?" of the login page says how the password is set in ioBroker, and the launch screen shows the ioBroker logo
 * (Garfonso/Claude) Removed the setting "Show users on login screen": the frontend does not show them, and the list of users no longer leaves the adapter without a login
 
 ### 7.7.0 (2026-12-29)

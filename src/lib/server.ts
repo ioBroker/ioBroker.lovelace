@@ -75,6 +75,7 @@ import {
     touchSession,
 } from './authSessions';
 import { panelsForUser, requiresAdmin } from './adminCommands';
+import { FORGOT_PASSWORD_PATH, forgotPasswordPage } from './forgotPassword';
 import MediaSourceModule from './modules/mediaSource';
 import SearchModule from './modules/search';
 import ImageModule from './modules/image';
@@ -2792,6 +2793,11 @@ class WebServer {
             );*/
             //no authorize.html in es5 folder. Seems authorize.html decides which framwork to load?
             res.send(this._renderAuthorize());
+        });
+
+        // "Forgot password?" of the login page leads here (npm run rename): what to do in ioBroker
+        this._app.get(FORGOT_PASSWORD_PATH, (req: any, res: any) => {
+            res.type('html').send(forgotPasswordPage(req.headers['accept-language']));
         });
 
         this._app.use('/auth/providers', (req: any, res: any) => {

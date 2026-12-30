@@ -194,7 +194,8 @@ The WS `get_states` handler returns `_getFrontendStates()` — a clean array of 
 
 #### What the adapter overrides in the frontend without touching the fork
 - `/static/icons/*` comes from `assets/icons` (ioBroker favicons), and the logo of the launch screen (`/static/images/home-assistant-logo-loading.svg`) from `assets/images/logo-loading.svg`.
-- `npm run rename` replaces the "Forgot password?" link of the login page with `docs/en/features.md#forgot-your-password`.
+- `npm run rename` replaces the "Forgot password?" link of the login page (a fixed address of the Home Assistant documentation, no language) with `/auth/forgot_password`; the server answers it with `forgotPasswordPage()` (`src/lib/forgotPassword.ts`), English or German by `Accept-Language`.
+- `src/lib/frontendOverrides.test.ts` fails when a new frontend names the logo or the link differently, so the override does not get lost unnoticed.
 
 ### Instance settings: QR code for the ioBroker Visu app
 The tab "App" of `admin/jsonConfig.json5` shows a `qrCodeSendTo`; the command `qrCode` (`main.ts`, `src/lib/visuApp.ts`) builds its text: base64 of `iotConfig|port:…|ips:…|cu:…|cp:…|https:…|auth:…`. The ioBroker.pro account (`cu`/`cp`) is `protectedNative` of cloud and iot, so the adapter cannot read it: a running cloud instance is asked to build the whole line (`sendTo(cloud, 'qrCode', { instance: 'lovelace.0' })`), otherwise the account stays empty. The answer can carry a password, so only a caller from `system.adapter.admin.*` gets it.

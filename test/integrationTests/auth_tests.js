@@ -265,6 +265,17 @@ exports.runTests = function (suite) {
             expect(providers[0]).to.not.have.property('users');
         });
 
+        it('tells somebody who forgot the password what to do, in the language of the browser', async () => {
+            const german = await fetch(`${base}/auth/forgot_password`, {
+                headers: { 'accept-language': 'de-DE,de;q=0.9' },
+            });
+            expect(german.status).to.equal(200);
+            expect(german.headers.get('content-type')).to.include('text/html');
+            expect(await german.text()).to.include('Passwort vergessen?');
+            const other = await fetch(`${base}/auth/forgot_password`, { headers: { 'accept-language': 'fr' } });
+            expect(await other.text()).to.include('iobroker user passwd');
+        });
+
         it('takes an uploaded picture only with a login', async () => {
             const tokens = await login();
             const upload = headers => {
