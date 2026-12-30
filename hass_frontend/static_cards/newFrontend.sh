@@ -12,3 +12,8 @@ cat ../../home-assistant-polymer/pyproject.toml | grep version | cut -d'"' -f2 >
 cd ../
 
 npm run rename
+
+# The adapter shows its own logo on the launch screen and its own page behind "Forgot password?" of the login
+# page, without a change of the fork. Both hang on names the frontend chose - this test fails if they changed.
+npx mocha --require test/ts-env-setup.js --require tsx/cjs --require test/mocha.setup.js src/lib/frontendOverrides.test.ts \
+  || echo "ATTENTION: the new frontend names the logo of the launch screen or the link \"Forgot password?\" differently. See src/lib/frontendOverrides.test.ts and step 9 of the update steps in README.md."

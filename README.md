@@ -78,7 +78,8 @@ After that checkout modified version in `./build` folder. Then.
 6. `pnpm exec gulp build-app` for release or `pnpm exec gulp develop-iob` for the debugging version. To build web after changes you can call `pnpm exec gulp webpack-dev-app` for faster build, but you need to call `build-app` anyway after the version is ready for use.
 7. run script `hass_frontend/static_cards/newFrontend.sh` in adapter repo to update frontend (it assumes that the two repositories are next to each other in the same folder, if not, please adjust script, preferably with some parameter handling and make a PR, thanks :smile: )
 8. Run `npm run rename` (renames and rewrites the copied frontend for ioBroker and compresses the rewritten files again; it replaced the former `gulp rename` task).
-9. Update the version in `README.md`.
+9. Check the two things the adapter puts in place of parts of the frontend without a change of the fork: the logo of the launch screen (`assets/images/logo-loading.svg`) and the page behind "Forgot password?" of the login page (`/auth/forgot_password`). Both hang on names the frontend chose. `newFrontend.sh` runs `src/lib/frontendOverrides.test.ts` at its end, which fails if they changed; have a look at the launch screen and the login page in the browser, too.
+10. Update the version in `README.md`.
 
 ## Changelog
 
