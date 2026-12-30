@@ -398,6 +398,7 @@ class WebServer {
                 adapter: this.adapter,
                 entityData,
                 sendResponse: (ws: unknown, id: unknown, result: unknown) => this._sendResponse(ws, id, result),
+                getObject: (id: string) => this._objectData.objects[id],
             }),
             areaRegistry: new AreaRegistryModule({
                 adapter: this.adapter,

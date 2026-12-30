@@ -14,6 +14,28 @@ interface EntityLike {
 interface EntityData {
     entities: EntityLike[];
     entityId2Entity: Record<string, EntityLike>;
+    /** state id -> entities that use it */
+    iobID2entity?: Record<string, EntityLike[]>;
+}
+
+type GetObjectFn = (id: string) => { common?: { alias?: { id?: unknown } } } | null | undefined;
+
+/**
+ * The states an alias state stands for.
+ *
+ * @param obj - the object of a state
+ * @returns the ids its alias reads from and writes to; empty when it is no alias
+ */
+function aliasTargets(obj: ReturnType<GetObjectFn>): string[] {
+    const target = obj?.common?.alias?.id;
+    if (typeof target === 'string') {
+        return [target];
+    }
+    if (target && typeof target === 'object') {
+        const { read, write } = target as { read?: unknown; write?: unknown };
+        return [read, write].filter((id): id is string => typeof id === 'string');
+    }
+    return [];
 }
 
 /**
@@ -24,6 +46,7 @@ interface EntityData {
 class DeviceRegistry {
     private entityData: EntityData;
     private sendResponse: SendResponseFn;
+    private getObject: GetObjectFn;
 
     /**
      * Constructor
@@ -32,10 +55,17 @@ class DeviceRegistry {
      * @param options.adapter - ioBroker adapter instance
      * @param options.entityData - shared entity data singleton
      * @param options.sendResponse - function to send a response to a client
+     * @param options.getObject - the ioBroker object of a state, as far as the adapter has read it
      */
-    constructor(options: { adapter: ioBroker.Adapter; entityData: EntityData; sendResponse: SendResponseFn }) {
+    constructor(options: {
+        adapter: ioBroker.Adapter;
+        entityData: EntityData;
+        sendResponse: SendResponseFn;
+        getObject?: GetObjectFn;
+    }) {
         this.entityData = options.entityData;
         this.sendResponse = options.sendResponse;
+        this.getObject = options.getObject || ((): undefined => undefined);
     }
 
     /**
@@ -70,6 +100,36 @@ class DeviceRegistry {
     }
 
     /**
+     * The devices that are the same hardware as the given one. In ioBroker that is an alias device and
+     * the device its states stand for, when both are shown: Home Assistant's "linked devices".
+     *
+     * @param deviceId - id of the device
+     * @returns ids of the other devices
+     */
+    private _linkedDevices(deviceId: string): string[] {
+        const stateIds = this.entityData.iobID2entity || {};
+        const devicesOf = (stateId: string): string[] =>
+            (stateIds[stateId] || []).map(entity => entity.context.deviceId).filter((id): id is string => !!id);
+        const linked = new Set<string>();
+        for (const stateId of Object.keys(stateIds)) {
+            const targets = aliasTargets(this.getObject(stateId));
+            if (!targets.length) {
+                continue;
+            }
+            const aliasDevices = devicesOf(stateId);
+            const targetDevices = targets.flatMap(devicesOf);
+            if (aliasDevices.includes(deviceId)) {
+                targetDevices.forEach(id => linked.add(id));
+            }
+            if (targetDevices.includes(deviceId)) {
+                aliasDevices.forEach(id => linked.add(id));
+            }
+        }
+        linked.delete(deviceId);
+        return [...linked].sort();
+    }
+
+    /**
      * Process incoming messages from the frontend.
      *
      * @param ws - the websocket connection
@@ -93,6 +153,11 @@ class DeviceRegistry {
                 entries.push(this._createEntryFromEntity(entity));
             }
             this.sendResponse(ws, message.id, entries);
+            return true;
+        }
+        if (message.type === 'config/device_registry/list_linked_devices') {
+            // the device page asks for it and shows a card "Linked devices" when there are some
+            this.sendResponse(ws, message.id, { linked_devices: this._linkedDevices(String(message.device_id)) });
             return true;
         }
         return false;
