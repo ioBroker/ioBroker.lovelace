@@ -36,6 +36,8 @@ const tv_tests = require('./tv_integration_tests');
 const agent_api_tests = require('./agent_api_tests');
 const assist_tests = require('./assist_tests');
 const frontend_20261125_tests = require('./frontend_20261125_tests');
+const settings_pages_tests = require('./settings_pages_tests');
+const auth_tests = require('./auth_tests');
 
 exports.runTests = function (suite) {
     alarm_control_tests.runTests(suite);
@@ -75,4 +77,6 @@ exports.runTests = function (suite) {
     agent_api_tests.runTests(suite);
     assist_tests.runTests(suite);
     frontend_20261125_tests.runTests(suite);
+    settings_pages_tests.runTests(suite);
+    auth_tests.runTests(suite);
 };
