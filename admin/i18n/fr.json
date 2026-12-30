@@ -456,5 +456,9 @@
     "Assistant instance": "Instance de l'assistant",
     "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "La boîte de dialogue Assist interroge cette instance d'ioBroker.assistant : par texte et, si la voix y est activée, par microphone. Sans instance, les questions sont écrites dans l'état conversation.",
     "Lifetime of an access token (sec)": "Validité d'un jeton d'accès (s)",
-    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Le navigateur renouvelle le jeton de lui-même. Une connexion prend fin après 30 jours sans utilisation, à la déconnexion ou lorsque le mot de passe de l'utilisateur change."
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Le navigateur renouvelle le jeton de lui-même. Une connexion prend fin après 30 jours sans utilisation, à la déconnexion ou lorsque le mot de passe de l'utilisateur change.",
+    "App": "App",
+    "QR code for the ioBroker Visu app": "Code QR pour l'application ioBroker Visu",
+    "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "Scannez ce code dans l'onglet « Local » de l'application ioBroker Visu pour la relier à cette instance. Il contient l'adresse et le port des paramètres enregistrés. Si une instance cloud est en cours d'exécution, le code contient aussi son compte ioBroker.pro avec le mot de passe : ne le transmettez pas.",
+    "The app cannot log in on a server that uses https. Switch off either the authentication or https.": "L'application ne peut pas se connecter à un serveur qui utilise https. Désactivez soit l'authentification, soit https."
 }

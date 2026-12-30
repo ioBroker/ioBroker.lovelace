@@ -456,5 +456,9 @@
     "Assistant instance": "Assistant instance",
     "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.",
     "Lifetime of an access token (sec)": "Lifetime of an access token (sec)",
-    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes."
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.",
+    "App": "App",
+    "QR code for the ioBroker Visu app": "QR code for the ioBroker Visu app",
+    "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.",
+    "The app cannot log in on a server that uses https. Switch off either the authentication or https.": "The app cannot log in on a server that uses https. Switch off either the authentication or https."
 }

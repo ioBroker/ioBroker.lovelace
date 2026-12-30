@@ -8,6 +8,7 @@ import type http2 from 'node:http2';
 import ApiServer from './lib/server';
 import { parseThemes } from './lib/themesYaml';
 import { getStateUsages } from './lib/stateUsages';
+import { buildVisuAppPayload } from './lib/visuApp';
 import {
     agentGetCardTypes,
     agentGetDashboardConfig,
@@ -355,6 +356,37 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                         }));
                         entities.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
                         adapter.sendTo(obj.from, obj.command, { native: { _entitiesTable: entities } }, obj.callback);
+                    }
+                } else if (obj.command === 'qrCode') {
+                    // The QR code of the instance settings (tab "App"). It can carry the ioBroker.pro
+                    // password of a cloud instance, so only admin gets it - not a script, another adapter
+                    // or a card of the frontend (`iobroker/send_to`).
+                    if (!String(obj.from).startsWith('system.adapter.admin.')) {
+                        adapter.log.warn(`qrCode asked by ${obj.from}: refused, only admin gets it.`);
+                        answer({ error: 'only for admin' });
+                    } else {
+                        answer(
+                            buildVisuAppPayload({
+                                namespace: adapter.namespace,
+                                host: adapter.host || '',
+                                config: adapter.config,
+                                getObject: id => adapter.getForeignObjectAsync(id),
+                                getInstances: async name =>
+                                    (
+                                        await adapter.getObjectViewAsync('system', 'instance', {
+                                            startkey: `system.adapter.${name}.`,
+                                            endkey: `system.adapter.${name}.\u9999`,
+                                        })
+                                    ).rows.map(row => row.value),
+                                isAlive: async instance =>
+                                    !!(await adapter.getForeignStateAsync(`system.adapter.${instance}.alive`))?.val,
+                                sendTo: (instance, command, message) =>
+                                    adapter.sendToAsync(instance, command, message as ioBroker.MessagePayload, {
+                                        timeout: 5000,
+                                    }),
+                                log: adapter.log,
+                            }).then(result => result.payload),
+                        );
                     }
                 } else if (obj.command === 'send') {
                     void adapter.apiServer

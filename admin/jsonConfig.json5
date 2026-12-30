@@ -490,6 +490,56 @@
           "xl": 12
         }
       }
+    },
+    "_app": {
+      "type": "panel",
+      "label": "App",
+      "items": {
+        "_appHeader": {
+          "type": "header",
+          "size": 4,
+          "text": "QR code for the ioBroker Visu app",
+          "xs": 12,
+          "sm": 12,
+          "md": 12,
+          "lg": 12,
+          "xl": 12
+        },
+        "_appText": {
+          "type": "staticText",
+          "text": "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.",
+          "newLine": true,
+          "xs": 12,
+          "sm": 12,
+          "md": 12,
+          "lg": 8,
+          "xl": 8
+        },
+        "_appSsl": {
+          "type": "staticText",
+          "text": "The app cannot log in on a server that uses https. Switch off either the authentication or https.",
+          "hidden": "!(data.auth && data.secure)",
+          "newLine": true,
+          "xs": 12,
+          "sm": 12,
+          "md": 12,
+          "lg": 8,
+          "xl": 8
+        },
+        // The code is built by the adapter (command qrCode) and only shown on a click: it can carry a password.
+        "_appQrCode": {
+          "type": "qrCodeSendTo",
+          "command": "qrCode",
+          "sendFirstByClick": true,
+          "size": 256,
+          "newLine": true,
+          "xs": 12,
+          "sm": 12,
+          "md": 6,
+          "lg": 4,
+          "xl": 4
+        }
+      }
     }
   }
 }

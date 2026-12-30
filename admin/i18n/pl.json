@@ -456,5 +456,9 @@
     "Assistant instance": "Instancja asystenta",
     "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Okno Assist pyta tę instancję ioBroker.assistant: tekstem, a jeśli włączono tam głos, także przez mikrofon. Bez instancji pytania są zapisywane w stanie conversation.",
     "Lifetime of an access token (sec)": "Ważność tokenu dostępu (s)",
-    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Przeglądarka sama odnawia token. Logowanie kończy się po 30 dniach bez użycia, po wylogowaniu lub gdy zmieni się hasło użytkownika."
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Przeglądarka sama odnawia token. Logowanie kończy się po 30 dniach bez użycia, po wylogowaniu lub gdy zmieni się hasło użytkownika.",
+    "App": "Aplikacja",
+    "QR code for the ioBroker Visu app": "Kod QR dla aplikacji ioBroker Visu",
+    "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "Zeskanuj ten kod w zakładce „Lokalne” aplikacji ioBroker Visu, aby połączyć ją z tą instancją. Zawiera adres i port zapisanych ustawień. Jeśli działa instancja cloud, kod zawiera także jej konto ioBroker.pro wraz z hasłem: nie udostępniaj go.",
+    "The app cannot log in on a server that uses https. Switch off either the authentication or https.": "Aplikacja nie może zalogować się na serwerze używającym https. Wyłącz uwierzytelnianie albo https."
 }

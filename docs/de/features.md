@@ -8,6 +8,7 @@
 * [Wo ein Datenpunkt verwendet wird](#wo-ein-datenpunkt-verwendet-wird)
 * [Für KI-Agenten und Skripte](#für-ki-agenten-und-skripte)
 * [Anmeldung und Benutzer](#anmeldung-und-benutzer)
+* [ioBroker-Visu-App](#iobroker-visu-app)
 * [Fehlersuche](#fehlersuche)
 
 ## Benachrichtigungen
@@ -170,6 +171,9 @@ Das Passwort ist das des ioBroker-Benutzers:
 * Kann sich niemand mehr im Admin anmelden, auf dem Server (Konsole oder SSH) setzen: `iobroker user passwd <Benutzer>`, z. B. `iobroker user passwd admin`. Der Befehl fragt nach dem neuen Passwort.
 
 Ein neues Passwort beendet alle Anmeldungen dieses Benutzers in Lovelace.
+
+## ioBroker-Visu-App
+Die ioBroker-Visu-App (iOS und Android) kann Lovelace anzeigen. In den Instanzeinstellungen zeigt der Tab „App“ einen QR-Code für den Tab „Lokal“ der App; er enthält Adresse und Port dieser Instanz. Läuft eine Cloud-Instanz, enthält der Code auch deren ioBroker.pro-Konto samt Passwort, also nicht weitergeben. An einem Server mit https kann sich die App nicht anmelden: dafür entweder „Authentifizierung“ oder https abschalten.
 
 ## Fehlersuche
 Wenn der YAML-Code kaputt ist und eine leere Seite erscheint, aber das obere Menü noch da ist, kann man im Menü den Bearbeitungsmodus aktivieren (falls noch nicht aktiv) und dann über das Menü den „RAW Yaml Editor“ öffnen, in dem der vollständige YAML-Code steht und bereinigt werden kann.

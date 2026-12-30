@@ -456,5 +456,9 @@
     "Assistant instance": "助手实例",
     "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Assist 对话框向此 ioBroker.assistant 实例提问：通过文字，如果那里启用了语音，也可通过麦克风。没有实例时，问题会写入状态 conversation。",
     "Lifetime of an access token (sec)": "访问令牌的有效期（秒）",
-    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "浏览器会自行续期令牌。登录在 30 天未使用、注销或用户密码更改后结束。"
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "浏览器会自行续期令牌。登录在 30 天未使用、注销或用户密码更改后结束。",
+    "App": "应用",
+    "QR code for the ioBroker Visu app": "ioBroker Visu 应用的二维码",
+    "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "在 ioBroker Visu 应用的“本地”选项卡中扫描此二维码，即可将其连接到此实例。二维码包含已保存设置中的地址和端口。如果有 cloud 实例正在运行，二维码还包含其 ioBroker.pro 账户及密码：请勿外传。",
+    "The app cannot log in on a server that uses https. Switch off either the authentication or https.": "该应用无法登录使用 https 的服务器。请关闭身份验证或 https。"
 }
