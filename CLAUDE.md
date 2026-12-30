@@ -165,6 +165,7 @@ Beyond the classic messages (`auth`, `subscribe_events`, `get_states`, `get_conf
 - `render_template` (`TemplateModule`)
 - `brands/access_token`, `labs/subscribe`
 - `energy/get_prefs` and `energy/validate` must carry **every** list of the preferences (`energy_sources`, `device_consumption`, `device_consumption_water`, and since frontend 20261125 `device_consumption_gas`): the frontend calls `.map()` on each without a check, and stored prefs of an older adapter version lack the newer ones (`completePrefs()` in `energyModule.ts`).
+- `recorder/validate_statistics` (Tools → Statistics, `StatisticsRecorderModule`): `entity_not_recorded` for every entity with a unit whose state the history instance does not log.
 - `logbook/get_action_calls` (frontend 20261125, Tools → "Action history"): `LogbookModule` notes every `call_service` in memory (`processServiceCall`, last 500, lost on restart) and answers with those of the requested time.
 - browser_mod is loaded on every page by a script `_renderIndex()` adds. Since frontend 20261028 the app calls `window.__haLoadExtraModules` once its scoped custom element registry is in place; `extraModuleScript()` in `cards.ts` writes that handshake, or the plain import for an older frontend (decided by `version.txt`). `npm run rename` strips the template block upstream uses for this from `index.html`, so it has to come from the backend.
 - `config/entity_registry/list` must return a **bare array** (the frontend does `.filter` on it).

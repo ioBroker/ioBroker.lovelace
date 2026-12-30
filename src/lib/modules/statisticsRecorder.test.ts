@@ -818,3 +818,80 @@ describe('modules/statisticsRecorder unit conversion (#741)', function () {
         expect(responses[0]['sensor.meter'][0].change).to.equal(55);
     });
 });
+
+describe('modules/statisticsRecorder recorder/validate_statistics', function () {
+    function makeValidatedModule(history?: string): { mod: any; responses: any[]; objects: Record<string, any> } {
+        const responses: any[] = [];
+        const objects: Record<string, any> = {
+            'src.0.logged': { common: { type: 'number', custom: { 'history.0': { enabled: true } } } },
+            'src.0.unlogged': { common: { type: 'number' } },
+            'src.0.switchedOff': { common: { type: 'number', custom: { 'history.0': { enabled: false } } } },
+            'src.0.elsewhere': { common: { type: 'number', custom: { 'sql.0': { enabled: true } } } },
+            'src.0.text': { common: { type: 'string' } },
+            'src.0.noUnit': { common: { type: 'number' } },
+        };
+        const entity = (name: string, unit?: string): any => ({
+            entity_id: `sensor.${name}`,
+            attributes: unit ? { unit_of_measurement: unit } : {},
+            context: { STATE: { getId: `src.0.${name}` } },
+        });
+        const entities = [
+            entity('logged', 'W'),
+            entity('unlogged', 'W'),
+            entity('switchedOff', 'W'),
+            entity('elsewhere', 'W'),
+            entity('text', 'W'),
+            entity('noUnit'),
+            entity('unreadable', 'W'),
+        ];
+        const entityId2Entity: Record<string, any> = {};
+        for (const e of entities) {
+            entityId2Entity[e.entity_id] = e;
+        }
+        const mod = new StatisticsRecorder({
+            server: { _sendResponse: (_ws: unknown, _id: unknown, result: unknown) => responses.push(result) },
+            adapter: {
+                config: { history },
+                getForeignObjectAsync: (id: string) =>
+                    id === 'src.0.unreadable' ? Promise.reject(new Error('no access')) : Promise.resolve(objects[id]),
+            },
+            log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+            personModule: { getUserIDFromName: () => 'system.user.admin' },
+            dataSingleton: { entities, entityId2Entity },
+        });
+        return { mod, responses, objects };
+    }
+
+    it('names the entities whose state the history instance does not log', async function () {
+        const { mod, responses } = makeValidatedModule('history.0');
+        const handled = await mod.processMessage({}, { type: 'recorder/validate_statistics', id: 1 });
+
+        expect(handled).to.equal(true);
+        expect(responses[0]).to.have.all.keys('sensor.unlogged', 'sensor.switchedOff', 'sensor.elsewhere');
+        expect(responses[0]['sensor.unlogged']).to.deep.equal([
+            { type: 'entity_not_recorded', data: { statistic_id: 'sensor.unlogged' } },
+        ]);
+    });
+
+    it('names every statistic when no history instance is selected', async function () {
+        const { mod, responses } = makeValidatedModule();
+        await mod.processMessage({}, { type: 'recorder/validate_statistics', id: 1 });
+
+        expect(responses[0]).to.have.all.keys(
+            'sensor.logged',
+            'sensor.unlogged',
+            'sensor.switchedOff',
+            'sensor.elsewhere',
+        );
+    });
+
+    it('sees at once that logging was switched on', async function () {
+        const { mod, responses, objects } = makeValidatedModule('history.0');
+        await mod.processMessage({}, { type: 'recorder/validate_statistics', id: 1 });
+        objects['src.0.unlogged'].common.custom = { 'history.0': { enabled: true } };
+        await mod.processMessage({}, { type: 'recorder/validate_statistics', id: 2 });
+
+        expect(responses[0]).to.have.property('sensor.unlogged');
+        expect(responses[1]).to.not.have.property('sensor.unlogged');
+    });
+});

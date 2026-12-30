@@ -86,6 +86,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) Texts and tab title say "ioBroker" instead of "Home Assistant" on https and localhost, too
 * (Garfonso/Claude) The two Browser Mod panels open one after the other without a reload
 * (Garfonso/Claude) Browser Mod 3.6.1
+* (Garfonso/Claude) Tools → Statistics names the entities whose state is not logged
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`
