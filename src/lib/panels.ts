@@ -104,7 +104,8 @@ const panels = {
             },
         },
         url_path: 'browser-mod-config',
-        require_admin: false,
+        // as in browser_mod: the settings of all browsers are for administrators
+        require_admin: true,
         config_panel_domain: null,
         default_visible: false,
         show_in_sidebar: false,

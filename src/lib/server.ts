@@ -74,6 +74,7 @@ import {
     sessionsToEndForUser,
     touchSession,
 } from './authSessions';
+import { panelsForUser, requiresAdmin } from './adminCommands';
 import MediaSourceModule from './modules/mediaSource';
 import SearchModule from './modules/search';
 import ImageModule from './modules/image';
@@ -2919,7 +2920,14 @@ class WebServer {
             token(req,res,next);
         });*/
 
-        const pagesWithAuth = [/^\/adapter\//, /^\/state\//, /^\/api\/history\//, /^\/api\/calendars\//];
+        // /api/image/upload: the frontend sends its token; without the check anybody could fill the storage
+        const pagesWithAuth = [
+            /^\/adapter\//,
+            /^\/state\//,
+            /^\/api\/history\//,
+            /^\/api\/calendars\//,
+            /^\/api\/image\/upload/,
+        ];
 
         this._app.use((req: any, res: any, next: any) => {
             if (req.url.includes('authorize.html')) {
@@ -3444,6 +3452,27 @@ class WebServer {
     }
 
     /**
+     * Whether the user of a connection is an administrator. Asked for every command that needs it, so
+     * the answer is kept for a short time.
+     *
+     * @param ws websocket connection
+     * @returns true for an administrator
+     */
+    async _isAdmin(ws: any): Promise<boolean> {
+        const now = Date.now();
+        if (!ws.__isAdmin || now - ws.__isAdmin.ts > 30000) {
+            let value = false;
+            try {
+                value = !!(await this._getCurrentUser(ws)).is_admin;
+            } catch (e: any) {
+                this.log.warn(`Cannot tell whether the user is an administrator: ${e?.message || e}`);
+            }
+            ws.__isAdmin = { value, ts: now };
+        }
+        return ws.__isAdmin.value;
+    }
+
+    /**
      * From websocket connection get the username and create HASS user object.
      *
      * @param ws websocket connection
@@ -3690,6 +3719,21 @@ class WebServer {
                 this._authDirty = touchSession(ws.__auth, now) || this._authDirty;
             }
 
+            // The frontend hides the settings from a user who is no administrator, but every user has
+            // this connection: what changes the configuration is refused here.
+            if (requiresAdmin(message.type) && !(await this._isAdmin(ws))) {
+                this.log.warn(`${message.type} refused: ${ws.__auth?.username || 'the user'} is no administrator.`);
+                ws.send(
+                    JSON.stringify({
+                        id: message.id,
+                        type: 'result',
+                        success: false,
+                        error: { code: 'unauthorized', message: 'Unauthorized' },
+                    }),
+                );
+                return;
+            }
+
             if (message.type === 'subscribe_events') {
                 this.log.debug(`HASS Subscribe: ${message.event_type}`);
                 if (ws._subscribes) {
@@ -3769,7 +3813,8 @@ class WebServer {
             } else if (message.type === 'get_panels') {
                 this._modules.dashboard.addDashboardsToPanels(PANELS);
                 this._modules.dashboard.applyPanelOverrides(PANELS);
-                this._sendResponse(ws, message.id, PANELS);
+                // without its panel the address of the settings does not open for a user who is no administrator
+                this._sendResponse(ws, message.id, panelsForUser(PANELS as any, await this._isAdmin(ws)));
             } else if (message.type === 'auth/sign_path') {
                 this.log.debug(`Sign: ${message.path}`);
                 try {
