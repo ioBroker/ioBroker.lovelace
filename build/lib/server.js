@@ -88,6 +88,7 @@ var import_authSessions = require("./authSessions");
 var import_adminCommands = require("./adminCommands");
 var import_forgotPassword = require("./forgotPassword");
 var import_health = require("./health");
+var import_ownWrites = require("./ownWrites");
 var import_mediaSource = __toESM(require("./modules/mediaSource"));
 var import_search = __toESM(require("./modules/search"));
 var import_image = __toESM(require("./modules/image"));
@@ -157,6 +158,8 @@ class WebServer {
   words;
   systemConfig;
   _lovelaceConfig;
+  /** the writes of the main dashboard config whose change of the object has not come back yet */
+  _ownConfigWrites = new import_ownWrites.OwnWrites();
   _ressourceConfig;
   /** file name below `cards/` -> its modification time, filled by `_listFiles()` */
   _cardModified = {};
@@ -1930,8 +1933,6 @@ ${hideScript.join("\n")}
     await this._setLayoutConfig(config, urlPath);
     if (urlPath && urlPath !== "lovelace") {
       this._sendUpdate("lovelace_updated");
-    } else {
-      this._lovelaceConfig = config;
     }
   }
   /**
@@ -2779,14 +2780,35 @@ ${hideScript.join("\n")}
     if (urlPath && urlPath !== "lovelace") {
       await this._modules.dashboard.storeConfig(urlPath, config);
     } else {
-      this.adapter.getObject("configuration", (err, obj) => {
-        if (JSON.stringify(obj.native) !== JSON.stringify(config)) {
-          obj.native = config;
-          this.adapter.setObject("configuration", obj, (err2) => {
-            err2 && this.log.error(`Cannot save config: ${err2}`);
-            this._sendUpdate("lovelace_updated");
+      this._lovelaceConfig = config;
+      const write = this._ownConfigWrites.begin(config);
+      const noChangeToCome = (reload) => {
+        if (this._ownConfigWrites.cancel(write) && reload) {
+          this.adapter.getObject("configuration", (_err, stored) => {
+            if (stored && this._ownConfigWrites.arrived(stored.native)) {
+              this._lovelaceConfig = stored.native;
+            }
           });
         }
+      };
+      this.adapter.getObject("configuration", (err, obj) => {
+        if (err || !obj) {
+          this.log.error(`Cannot save config: ${err || 'the object "configuration" does not exist'}`);
+          noChangeToCome(true);
+          return;
+        }
+        if (JSON.stringify(obj.native) === JSON.stringify(config)) {
+          noChangeToCome(false);
+          return;
+        }
+        obj.native = config;
+        this.adapter.setObject("configuration", obj, (err2) => {
+          if (err2) {
+            this.log.error(`Cannot save config: ${err2}`);
+            noChangeToCome(true);
+          }
+          this._sendUpdate("lovelace_updated");
+        });
       });
     }
   }
@@ -3484,7 +3506,9 @@ ${hideScript.join("\n")}
       }
     }
     if (id === `${this.adapter.namespace}.configuration`) {
-      this._lovelaceConfig = obj.native;
+      if (obj && this._ownConfigWrites.arrived(obj.native)) {
+        this._lovelaceConfig = obj.native;
+      }
       await this._manageSubscribesFromConfig();
       this.log.debug(`configUpdateProcessed for config.`);
       await this.adapter.setStateAsync("info.configUpdateProcessed", true, true);

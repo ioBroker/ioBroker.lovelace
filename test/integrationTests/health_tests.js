@@ -2,27 +2,6 @@
 const tools = require('./testTools');
 const expect = require('chai').expect;
 
-/**
- * Asks for the findings until they are as expected. The main dashboard is stored as an object and the adapter
- * takes it over when the change of the object arrives, which can be a moment after setDashboardConfig answered
- * (and the change of an earlier write can arrive after a later one).
- *
- * @param {object} harness the test harness
- * @param {(findings: object[]) => boolean} settled true once the answer is the expected one
- * @returns {Promise<object[]>} the last answer
- */
-async function findingsOnce(harness, settled) {
-    let findings;
-    for (let i = 0; i < 30; i++) {
-        findings = await tools.sendToAsync(harness, 'lovelace.0', 'getHealth', { lang: 'en' });
-        if (settled(findings)) {
-            break;
-        }
-        await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    return findings;
-}
-
 exports.runTests = function (suite) {
     // what the adapter reports to the system health of admin (message getHealth)
     suite('system health', getHarness => {
@@ -42,7 +21,7 @@ exports.runTests = function (suite) {
         it('reports nothing for a dashboard whose entities exist', async () => {
             const config = { views: [{ title: 'Fine', cards: [{ type: 'tile', entity: entity.entity_id }] }] };
             await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config });
-            expect(await findingsOnce(harness, findings => !findings.length)).to.deep.equal([]);
+            expect(await tools.sendToAsync(harness, 'lovelace.0', 'getHealth', { lang: 'en' })).to.deep.equal([]);
         });
 
         it('reports a dashboard that shows an entity which does not exist', async () => {
@@ -62,7 +41,7 @@ exports.runTests = function (suite) {
                 ],
             };
             await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config });
-            const findings = await findingsOnce(harness, list => list.length === 1);
+            const findings = await tools.sendToAsync(harness, 'lovelace.0', 'getHealth', { lang: 'en' });
             expect(findings).to.be.an('array').with.lengthOf(1);
             const [finding] = findings;
             expect(finding.check).to.equal('unknownEntities');
@@ -77,7 +56,7 @@ exports.runTests = function (suite) {
         it('drops the finding once the dashboard is repaired', async () => {
             const config = { views: [{ title: 'Fine', cards: [{ type: 'tile', entity: entity.entity_id }] }] };
             await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config });
-            expect(await findingsOnce(harness, findings => !findings.length)).to.deep.equal([]);
+            expect(await tools.sendToAsync(harness, 'lovelace.0', 'getHealth', {})).to.deep.equal([]);
         });
     });
 };

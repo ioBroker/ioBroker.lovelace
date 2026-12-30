@@ -172,6 +172,7 @@ Beyond the classic messages (`auth`, `subscribe_events`, `get_states`, `get_conf
 - browser_mod is loaded on every page by a script `_renderIndex()` adds. Since frontend 20261028 the app calls `window.__haLoadExtraModules` once its scoped custom element registry is in place; `extraModuleScript()` in `cards.ts` writes that handshake, or the plain import for an older frontend (decided by `version.txt`). `npm run rename` strips the template block upstream uses for this from `index.html`, so it has to come from the backend.
 - `config/entity_registry/list` must return a **bare array** (the frontend does `.filter` on it).
 - `lovelace/config` with `url_path: 'lovelace'` is the **main** dashboard config — treat `'lovelace'` like `null`, not as a separately-stored dashboard, or the dashboard renders empty.
+- The main dashboard config lives in the object `lovelace.<n>.configuration` (`native`), with a copy in `_lovelaceConfig`. `_setLayoutConfig()` sets the copy when a write starts; the object is stored a moment later and its change comes back as an event after that. `OwnWrites` (`src/lib/ownWrites.ts`) remembers a write until its event arrived, so the event of an older write does not bring its config back while a newer one is on its way (`onObjectChange`).
 
 #### Login
 With the setting `auth` the frontend logs in against the ioBroker users: `/auth/login_flow` → `/auth/token` (`onAuth()` in `server.ts`). The sessions live in `_auth_flows` (kept in the state `session`); what a session is and when it ends is in `src/lib/authSessions.ts`:

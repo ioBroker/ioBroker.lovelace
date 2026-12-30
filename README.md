@@ -107,6 +107,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) Removed the setting "Show users on login screen": the frontend does not show them, and the list of users no longer leaves the adapter without a login
 * (Garfonso/Claude) Reports to the system health of admin: dashboards that show entities which do not exist, a history instance that is missing or disabled
 * (Garfonso/Claude) `setDashboardConfig` no longer takes the name of a service or of a file for an unknown entity
+* (Garfonso/Claude) After two quick saves of a dashboard the adapter no longer hands out the older configuration for a moment
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`

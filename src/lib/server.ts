@@ -77,6 +77,7 @@ import {
 import { panelsForUser, requiresAdmin } from './adminCommands';
 import { FORGOT_PASSWORD_PATH, forgotPasswordPage } from './forgotPassword';
 import { collectHealth, type HealthFinding } from './health';
+import { OwnWrites } from './ownWrites';
 import MediaSourceModule from './modules/mediaSource';
 import SearchModule from './modules/search';
 import ImageModule from './modules/image';
@@ -270,6 +271,8 @@ class WebServer {
     systemConfig: any;
 
     private _lovelaceConfig: any;
+    /** the writes of the main dashboard config whose change of the object has not come back yet */
+    private readonly _ownConfigWrites = new OwnWrites();
 
     private _ressourceConfig: any[];
     /** file name below `cards/` -> its modification time, filled by `_listFiles()` */
@@ -2340,16 +2343,12 @@ class WebServer {
      * @param urlPath - the url_path of the dashboard, `lovelace` / undefined for the main one
      */
     async setDashboardConfig(config: unknown, urlPath?: string): Promise<void> {
+        // The main config is in the local copy when this returns (see _setLayoutConfig), so a caller that
+        // writes the config and reads it back right away (an agent doing read - change - write) gets it.
         await this._setLayoutConfig(config, urlPath);
         if (urlPath && urlPath !== 'lovelace') {
             // A dashboard config is only stored, so tell the open browsers about it here.
             this._sendUpdate('lovelace_updated');
-        } else {
-            // _setLayoutConfig writes the main config as an object and returns before the write is
-            // through; the local copy is only refreshed when the object-change event arrives. Set it
-            // here, so a caller that writes the config and reads it back right away (an agent doing
-            // read - change - write) does not get the old one.
-            this._lovelaceConfig = config;
         }
     }
 
@@ -3398,14 +3397,41 @@ class WebServer {
         if (urlPath && urlPath !== 'lovelace') {
             await this._modules.dashboard.storeConfig(urlPath, config);
         } else {
-            this.adapter.getObject('configuration', (err: any, obj: any) => {
-                if (JSON.stringify(obj.native) !== JSON.stringify(config)) {
-                    obj.native = config;
-                    this.adapter.setObject('configuration', obj, (err: any) => {
-                        err && this.log.error(`Cannot save config: ${err}`);
-                        this._sendUpdate('lovelace_updated');
+            // The write is stored a moment later, and the change of the object comes back after that. The
+            // local copy has the config from now on, and the write is remembered until its change arrived:
+            // the change of an older write must not bring its config back (see OwnWrites, onObjectChange).
+            this._lovelaceConfig = config;
+            const write = this._ownConfigWrites.begin(config);
+            // No change will come for this write. If nothing else of ours is on its way, the object is the
+            // truth again - after a write that failed it is not what the local copy has.
+            const noChangeToCome = (reload: boolean): void => {
+                if (this._ownConfigWrites.cancel(write) && reload) {
+                    this.adapter.getObject('configuration', (_err: any, stored: any) => {
+                        if (stored && this._ownConfigWrites.arrived(stored.native)) {
+                            this._lovelaceConfig = stored.native;
+                        }
                     });
                 }
+            };
+            this.adapter.getObject('configuration', (err: any, obj: any) => {
+                if (err || !obj) {
+                    this.log.error(`Cannot save config: ${err || 'the object "configuration" does not exist'}`);
+                    noChangeToCome(true);
+                    return;
+                }
+                if (JSON.stringify(obj.native) === JSON.stringify(config)) {
+                    // stored already: nothing is written, so nothing comes back
+                    noChangeToCome(false);
+                    return;
+                }
+                obj.native = config;
+                this.adapter.setObject('configuration', obj, (err: any) => {
+                    if (err) {
+                        this.log.error(`Cannot save config: ${err}`);
+                        noChangeToCome(true);
+                    }
+                    this._sendUpdate('lovelace_updated');
+                });
             });
         }
     }
@@ -4232,7 +4258,11 @@ class WebServer {
         }
 
         if (id === `${this.adapter.namespace}.configuration`) {
-            this._lovelaceConfig = obj.native;
+            // Taken over unless a write of our own is on its way: the local copy has that one already, and
+            // this change - the echo of an older write, or what somebody else stored before it - is older.
+            if (obj && this._ownConfigWrites.arrived(obj.native)) {
+                this._lovelaceConfig = obj.native;
+            }
             await this._manageSubscribesFromConfig();
             this.log.debug(`configUpdateProcessed for config.`);
             await this.adapter.setStateAsync('info.configUpdateProcessed', true, true);
