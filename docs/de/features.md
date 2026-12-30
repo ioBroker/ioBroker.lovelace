@@ -173,7 +173,7 @@ Das Passwort ist das des ioBroker-Benutzers:
 Ein neues Passwort beendet alle Anmeldungen dieses Benutzers in Lovelace.
 
 ## ioBroker-Visu-App
-Die ioBroker-Visu-App (iOS und Android) kann Lovelace anzeigen. In den Instanzeinstellungen zeigt der Tab „App“ einen QR-Code für den Tab „Lokal“ der App; er enthält Adresse und Port dieser Instanz. Läuft eine Cloud-Instanz, enthält der Code auch deren ioBroker.pro-Konto samt Passwort, also nicht weitergeben. An einem Server mit https kann sich die App nicht anmelden: dafür entweder „Authentifizierung“ oder https abschalten.
+Die ioBroker-Visu-App (iOS und Android) kann Lovelace anzeigen. In den Instanzeinstellungen zeigt der Tab „App“ einen QR-Code für den Tab „Lokal“ der App; er enthält Adresse und Port dieser Instanz. Läuft eine Cloud-Instanz, enthält der Code auch deren ioBroker.pro-Konto samt Passwort, also nicht weitergeben. Mit „Authentifizierung“ und https zusammen schreibt die Cloud-Instanz ihr Konto nicht in den Code.
 
 ## Fehlersuche
 Wenn der YAML-Code kaputt ist und eine leere Seite erscheint, aber das obere Menü noch da ist, kann man im Menü den Bearbeitungsmodus aktivieren (falls noch nicht aktiv) und dann über das Menü den „RAW Yaml Editor“ öffnen, in dem der vollständige YAML-Code steht und bereinigt werden kann.

@@ -167,7 +167,7 @@ The password is the one of the ioBroker user:
 A new password ends all logins of that user in Lovelace.
 
 ## ioBroker Visu app
-The ioBroker Visu app (iOS and Android) can show Lovelace. In the instance settings, the tab "App" shows a QR code for the tab "Local" of the app; it carries the address and the port of this instance. If a cloud instance is running, the code also carries its ioBroker.pro account with the password, so do not pass it on. The app cannot log in on a server that uses https: switch off either "Authentication" or https for it.
+The ioBroker Visu app (iOS and Android) can show Lovelace. In the instance settings, the tab "App" shows a QR code for the tab "Local" of the app; it carries the address and the port of this instance. If a cloud instance is running, the code also carries its ioBroker.pro account with the password, so do not pass it on. With "Authentication" and https together, the cloud instance does not put its account into the code.
 
 ## Trouble shooting
 If you messed up the YAML code and see a blank page but still have the top menu, enable edit mode (if not already enabled) from the menu and then open the menu again to access the "RAW Yaml Editor", where you see the complete YAML code and can clean it up.

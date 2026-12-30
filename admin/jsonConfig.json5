@@ -507,7 +507,7 @@
         },
         "_appSsl": {
           "type": "staticText",
-          "text": "The app cannot log in on a server that uses https. Switch off either the authentication or https.",
+          "text": "With authentication and https together, a cloud instance does not put its ioBroker.pro account into the code: it then carries the address and the port only.",
           "hidden": "!(data.auth && data.secure)",
           "newLine": true,
           "xs": 12,

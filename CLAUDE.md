@@ -198,7 +198,7 @@ The WS `get_states` handler returns `_getFrontendStates()` — a clean array of 
 - `src/lib/frontendOverrides.test.ts` fails when a new frontend names the logo or the link differently, so the override does not get lost unnoticed.
 
 ### Instance settings: QR code for the ioBroker Visu app
-The tab "App" of `admin/jsonConfig.json5` shows a `qrCodeSendTo`; the command `qrCode` (`main.ts`, `src/lib/visuApp.ts`) builds its text: base64 of `iotConfig|port:…|ips:…|cu:…|cp:…|https:…|auth:…`. The ioBroker.pro account (`cu`/`cp`) is `protectedNative` of cloud and iot, so the adapter cannot read it: a running cloud instance is asked to build the whole line (`sendTo(cloud, 'qrCode', { instance: 'lovelace.0' })`), otherwise the account stays empty. The answer can carry a password, so only a caller from `system.adapter.admin.*` gets it.
+The tab "App" of `admin/jsonConfig.json5` shows a `qrCodeSendTo`; the command `qrCode` (`main.ts`, `src/lib/visuApp.ts`) builds its text: base64 of `iotConfig|port:…|ips:…|cu:…|cp:…|https:…|auth:…`. The ioBroker.pro account (`cu`/`cp`) is `protectedNative` of cloud and iot, so the adapter cannot read it: a running cloud instance is asked to build the whole line (`sendTo(cloud, 'qrCode', { instance: 'lovelace.0' })`), otherwise the account stays empty. The answer can carry a password, so only a caller from `system.adapter.admin.*` gets it. With `auth` and `secure` together cloud refuses (`error_ssl`, as the web adapter does); the line without the account is shown then.
 
 ### Build configuration
 `.buildconfig.json` controls the TypeScript build via `build-adapter`:

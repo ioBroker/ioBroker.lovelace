@@ -459,5 +459,5 @@
     "App": "应用",
     "QR code for the ioBroker Visu app": "ioBroker Visu 应用的二维码",
     "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "在 ioBroker Visu 应用的“本地”选项卡中扫描此二维码，即可将其连接到此实例。二维码包含已保存设置中的地址和端口。如果有 cloud 实例正在运行，二维码还包含其 ioBroker.pro 账户及密码：请勿外传。",
-    "The app cannot log in on a server that uses https. Switch off either the authentication or https.": "该应用无法登录使用 https 的服务器。请关闭身份验证或 https。"
+    "With authentication and https together, a cloud instance does not put its ioBroker.pro account into the code: it then carries the address and the port only.": "同时启用身份验证和 https 时，cloud 实例不会把它的 ioBroker.pro 账户写入二维码：此时二维码只包含地址和端口。"
 }

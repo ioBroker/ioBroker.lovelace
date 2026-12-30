@@ -459,5 +459,5 @@
     "App": "App",
     "QR code for the ioBroker Visu app": "Código QR para o app ioBroker Visu",
     "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "Escaneie este código na aba \"Local\" do app ioBroker Visu para conectá-lo a esta instância. Ele contém o endereço e a porta das configurações salvas. Se uma instância cloud estiver em execução, o código também contém a conta ioBroker.pro dela com a senha: não o repasse.",
-    "The app cannot log in on a server that uses https. Switch off either the authentication or https.": "O app não consegue fazer login em um servidor que usa https. Desative a autenticação ou o https."
+    "With authentication and https together, a cloud instance does not put its ioBroker.pro account into the code: it then carries the address and the port only.": "Com autenticação e https em conjunto, uma instância cloud não coloca a sua conta ioBroker.pro no código: este contém então apenas o endereço e a porta."
 }
