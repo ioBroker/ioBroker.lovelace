@@ -173,6 +173,9 @@ Beyond the classic messages (`auth`, `subscribe_events`, `get_states`, `get_conf
 - `config/entity_registry/list` must return a **bare array** (the frontend does `.filter` on it).
 - `lovelace/config` with `url_path: 'lovelace'` is the **main** dashboard config — treat `'lovelace'` like `null`, not as a separately-stored dashboard, or the dashboard renders empty.
 
+#### Login
+With the setting `auth` the frontend logs in against the ioBroker users: `/auth/login_flow` → `/auth/token` (`onAuth()` in `server.ts`; sessions in `_auth_flows`, kept in the state `session`). The logout posts a form with the refresh token as `token` to `/auth/revoke` (older frontends: to `/auth/token` with `action: revoke`); `_revokeSession()` ends the session and closes its connections. A session ends `ttl` seconds after the login: the frontend asks for a new token only once the old one ran out, and the server refuses it then (`login_expired`).
+
 #### get_states shape
 The WS `get_states` handler returns `_getFrontendStates()` — a clean array of HA `HassEntity` objects `{ entity_id, state, attributes, last_changed, last_updated, context: { id, parent_id: null, user_id: null } }`. It deliberately does **not** serialize the internal entities (their `context.STATE`/`ATTRIBUTES`/`COMMANDS` carry adapter internals and could introduce circular references). `getHassStates()` (returns the raw `entityData.entities`) is kept for internal callers only — `main.ts` browse / duplicate-id checks and the integration-test harness — not for the wire.
 

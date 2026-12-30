@@ -2492,11 +2492,8 @@ class WebServer {
         const now = Date.now();
         this.log.debug(`[Auth] ${JSON.stringify(req.body)}`);
         if (req.body.action === 'revoke') {
-            const flowId = Object.keys(this._auth_flows).find(
-                flowId => this._auth_flows[flowId].refresh_token === req.body.refresh_token,
-            );
-            if (flowId) {
-                delete this._auth_flows[flowId];
+            // the logout of older frontends and of other clients; the frontend itself posts to /auth/revoke
+            if (this._revokeSession(req.body.token || req.body.refresh_token)) {
                 res.status(200).json({ result: 'revoked' });
             } else {
                 res.status(404).json({ result: 'not exists' });
@@ -2668,6 +2665,31 @@ class WebServer {
     }
 
     /**
+     * End a session (logout): its tokens are no longer accepted and its open connections are closed.
+     *
+     * @param token the refresh token of the session
+     * @returns whether there was such a session
+     */
+    _revokeSession(token: unknown): boolean {
+        const flowId =
+            typeof token === 'string' && token
+                ? Object.keys(this._auth_flows).find(id => this._auth_flows[id].refresh_token === token)
+                : undefined;
+        if (!flowId) {
+            return false;
+        }
+        delete this._auth_flows[flowId];
+        this._saveAuth();
+        // a connection holds the session object itself, so it would go on working: close the ones of this login
+        this._wss?.clients.forEach((client: any) => {
+            if (client.__auth?.flowId === flowId) {
+                client.close();
+            }
+        });
+        return true;
+    }
+
+    /**
      * Initialize the webserver (i.e., setup routes and stuff)
      */
     _init() {
@@ -2792,6 +2814,14 @@ class WebServer {
         ]);
 
         this._app.post('/auth/token', cpUpload, (req: any, res: any) => this.onAuth(req, res));
+
+        // Logout of the frontend: a form with the refresh token as `token`. Like Home Assistant this always
+        // answers 200. Without this route a logout only forgot the tokens in the browser, and the session
+        // stayed valid on the server until it timed out.
+        this._app.post('/auth/revoke', cpUpload, (req: any, res: any) => {
+            this._revokeSession(req.body?.token);
+            res.status(200).json({});
+        });
 
         /*const token = this._app.oauth.token();
         this._app.post('/auth/token', (req,res,next) => {
