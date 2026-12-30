@@ -162,6 +162,14 @@ function startAdapter(options) {
             }),
             obj.callback
           );
+        } else if (obj.command === "getHealth") {
+          if (obj.callback) {
+            const send = (findings) => adapter.sendTo(obj.from, obj.command, findings, obj.callback);
+            (adapter.apiServer ? adapter.apiServer.getHealth() : Promise.resolve([])).then(send, (e) => {
+              adapter.log.warn(`Cannot collect the findings for the system health: ${e}`);
+              send([]);
+            });
+          }
         } else if (obj.command === "regenerateEntityIds") {
           const format = (_d = obj.message) == null ? void 0 : _d.format;
           void adapter.apiServer._regenerateAutoEntityIds(format).then(

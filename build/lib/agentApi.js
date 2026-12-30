@@ -31,6 +31,7 @@ __export(agentApi_exports, {
   unknownCommand: () => unknownCommand
 });
 module.exports = __toCommonJS(agentApi_exports);
+var import_health = require("./health");
 var import_screenApi = require("./screenApi");
 const AGENT_COMMANDS = [
   { command: "help", write: false },
@@ -40,6 +41,7 @@ const AGENT_COMMANDS = [
   { command: "setDashboardConfig", write: true },
   { command: "getCardTypes", write: false },
   { command: "getStateUsages", write: false },
+  { command: "getHealth", write: false },
   { command: "getScreens", write: false, standard: "screen.getScreens" },
   { command: "show", write: true, standard: "screen.show" },
   { command: "hide", write: true, standard: "screen.hide" },
@@ -81,6 +83,8 @@ Commands (sendTo lovelace.0):
   {cards: [{type, file, version?}]}. The cards of the Home Assistant frontend itself are always there and are
   not listed.
 - getStateUsages {ids?}: where the given ioBroker states are used, for the object browser of the admin.
+- getHealth {}: what is wrong right now, for the system health of the admin: dashboards that show entities
+  which do not exist, a history instance that is gone or disabled.
 - send {message, title?} (reaches the user): a notification in the drawer of the frontend.
 
 Every open browser is a screen (family ${"`screen`"} of the catalog): something can be shown on it for a while and
@@ -316,28 +320,6 @@ function agentGetDashboardConfig(message, dashboards) {
   }
   return { dashboard: dashboard.id, name: dashboard.name, config: dashboard.config || { views: [] } };
 }
-const ENTITY_ID_REG_EX = /\b[a-z_]+\.[a-zA-Z0-9_]+\b/g;
-function collectUnknownEntities(node, domains, known, found) {
-  if (typeof node === "string") {
-    for (const match of node.match(ENTITY_ID_REG_EX) || []) {
-      if (domains.has(match.split(".")[0]) && !known.has(match)) {
-        found.add(match);
-      }
-    }
-    return;
-  }
-  if (Array.isArray(node)) {
-    for (const value of node) {
-      collectUnknownEntities(value, domains, known, found);
-    }
-    return;
-  }
-  if (node && typeof node === "object") {
-    for (const value of Object.values(node)) {
-      collectUnknownEntities(value, domains, known, found);
-    }
-  }
-}
 async function agentSetDashboardConfig(message, context) {
   const params = message && typeof message === "object" ? message : {};
   const config = params.config;
@@ -357,22 +339,21 @@ async function agentSetDashboardConfig(message, context) {
     return { error: "No such dashboard", reason: "NOT_FOUND", candidates: dashboards.map((d) => d.id) };
   }
   const known = /* @__PURE__ */ new Set();
-  const domains = /* @__PURE__ */ new Set();
   for (const entity of context.entities()) {
     if (entity == null ? void 0 : entity.entity_id) {
       known.add(entity.entity_id);
-      domains.add(entity.entity_id.split(".")[0]);
     }
   }
-  const missing = /* @__PURE__ */ new Set();
-  collectUnknownEntities(config, domains, known, missing);
+  const named = /* @__PURE__ */ new Set();
+  (0, import_health.collectNamedEntityIds)(config, named);
+  const missing = [...named].filter((id) => !known.has(id));
   await context.setDashboardConfig(config, dashboard.id);
   return {
     ok: true,
     dashboard: dashboard.id,
     views: views.length,
     cards: countCards(views),
-    unknownEntities: [...missing].sort()
+    unknownEntities: missing.sort()
   };
 }
 async function agentGetCardTypes(context) {

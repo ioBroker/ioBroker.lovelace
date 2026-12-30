@@ -86,6 +86,8 @@ var import_compat = __toESM(require("./modules/compat"));
 var import_systemHealth = __toESM(require("./modules/systemHealth"));
 var import_authSessions = require("./authSessions");
 var import_adminCommands = require("./adminCommands");
+var import_forgotPassword = require("./forgotPassword");
+var import_health = require("./health");
 var import_mediaSource = __toESM(require("./modules/mediaSource"));
 var import_search = __toESM(require("./modules/search"));
 var import_image = __toESM(require("./modules/image"));
@@ -185,6 +187,8 @@ class WebServer {
   _clearInterval;
   _sunInterval;
   _sunLocationWarned;
+  /** the entities are read and the server answers */
+  _ready = false;
   _updateTimer;
   /**
    * Constructor of the WebServer class.
@@ -434,6 +438,7 @@ class WebServer {
         this._clearInterval = this.adapter.setInterval(() => this.clearAuth(), 6e4);
       }
       this._sunInterval = this.adapter.setInterval(() => this._updateSunEntity(), 6e4);
+      this._ready = true;
       this.adapter.setState("info.readyForClients", true, true);
       this.log.debug("Initialization done.");
     }).catch((err) => {
@@ -1803,6 +1808,30 @@ ${hideScript.join("\n")}
     return configs.concat(this._modules.dashboard.listConfigs());
   }
   /**
+   * Internal: what the adapter reports to the system health of admin (`getHealth` in main.ts): a dashboard
+   * that shows an entity which does not exist, a history instance that is gone or disabled.
+   *
+   * @returns the findings, see src/lib/health.ts
+   */
+  getHealth() {
+    const dashboards = [
+      {
+        id: "lovelace",
+        name: this._modules.dashboard.mainDashboardName(),
+        config: this._lovelaceConfig || { views: [] }
+      },
+      // the config of a dashboard that was deleted is still stored, but nobody sees it
+      ...this._modules.dashboard.listConfigs().filter((dashboard) => !dashboard.deleted)
+    ];
+    return (0, import_health.collectHealth)({
+      ready: this._ready,
+      entityIds: entityData.entities.map((entity) => entity.entity_id),
+      dashboards,
+      history: this.adapter.config.history,
+      getObject: (id) => this.adapter.getForeignObjectAsync(id)
+    });
+  }
+  /**
    * Internal: every dashboard with its url_path, the main one (`lovelace`) first. The `url_path` is what
    * the frontend and the `*DashboardConfig` messages address a dashboard with. Used by the agent API.
    *
@@ -2311,14 +2340,17 @@ ${hideScript.join("\n")}
       this.log.debug("PRO-debug: auth/authorize - started.");
       res.send(this._renderAuthorize());
     });
+    this._app.get(import_forgotPassword.FORGOT_PASSWORD_PATH, (req, res) => {
+      res.type("html").send((0, import_forgotPassword.forgotPasswordPage)(req.headers["accept-language"]));
+    });
     this._app.use("/auth/providers", (req, res) => {
       res.json({
         providers: [
           {
             id: null,
             name: "ioBroker Local",
-            type: "iobroker",
-            users: this.config.showUsersOnLoginScreen ? this._modules.person.getShorList() : void 0
+            type: "iobroker"
+            // no list of users: this is asked before anybody logged in
           }
         ]
       });
@@ -3547,6 +3579,7 @@ ${hideScript.join("\n")}
   destroy(cb) {
     var _a;
     this._unsubscribeOwnStates();
+    this._ready = false;
     this.adapter.setState("info.readyForClients", false, true);
     this._saveAuth(() => {
       this.adapter.unsubscribeForeignObjects("*");
