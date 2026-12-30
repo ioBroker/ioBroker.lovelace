@@ -103,6 +103,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) A service call without data or a request the adapter cannot cope with no longer ends the adapter
 * (Garfonso/Claude) Instance settings: tab "App" with the QR code for the ioBroker Visu app
 * (Garfonso/Claude) "Forgot password?" of the login page leads to the documentation of the adapter, and the launch screen shows the ioBroker logo
+* (Garfonso/Claude) Removed the setting "Show users on login screen": the frontend does not show them, and the list of users no longer leaves the adapter without a login
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`

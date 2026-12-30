@@ -101,19 +101,6 @@ class PersonModule {
     }
 
     /**
-     * Get a short list of users.
-     *
-     * @returns object with user id as key and name as value.
-     */
-    getShorList(): Record<string, string> {
-        const result: Record<string, string> = {};
-        for (const [userId, userObj] of Object.entries(this.usersCache)) {
-            result[userId] = userObj.name;
-        }
-        return result;
-    }
-
-    /**
      * Get the user id from the username.
      *
      * @param name - name of user

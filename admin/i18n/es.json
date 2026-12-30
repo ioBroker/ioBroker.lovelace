@@ -345,7 +345,6 @@
     "shade — shade": "shade — Estor",
     "Show attributes": "Mostrar atributos",
     "Shows widgets of ioBroker adapters (web components) as Lovelace cards. The cards can then read and write states, read objects and send messages to adapter instances – with the rights of the logged-in user, or of the \"Run as\" user without authentication. Only switch it on when you use these cards.": "Muestra widgets de adaptadores de ioBroker (componentes web) como tarjetas de Lovelace. Las tarjetas pueden leer y escribir estados, leer objetos y enviar mensajes a instancias de adaptadores, con los derechos del usuario conectado o, sin autenticación, del usuario de «Ejecutar como». Actívelo solo si usa estas tarjetas.",
-    "showUsersOnLoginScreen": "Mostrar usuarios en la pantalla de inicio de sesión",
     "Shuffle (SHUFFLE)": "Aleatorio (SHUFFLE)",
     "Shutter": "Obturador",
     "shutter — shutter": "shutter — Contraventana",

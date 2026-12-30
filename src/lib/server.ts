@@ -2801,7 +2801,7 @@ class WebServer {
                         id: null,
                         name: 'ioBroker Local',
                         type: 'iobroker',
-                        users: this.config.showUsersOnLoginScreen ? this._modules.person.getShorList() : undefined,
+                        // no list of users: this is asked before anybody logged in
                     },
                 ],
             });

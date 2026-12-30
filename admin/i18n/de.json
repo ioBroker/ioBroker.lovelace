@@ -345,7 +345,6 @@
     "shade — shade": "shade — Rollo",
     "Show attributes": "Attribute anzeigen",
     "Shows widgets of ioBroker adapters (web components) as Lovelace cards. The cards can then read and write states, read objects and send messages to adapter instances – with the rights of the logged-in user, or of the \"Run as\" user without authentication. Only switch it on when you use these cards.": "Zeigt Widgets von ioBroker-Adaptern (Web Components) als Lovelace-Karten. Die Karten können dann Datenpunkte lesen und schreiben, Objekte lesen und Nachrichten an Adapter-Instanzen senden – mit den Rechten des angemeldeten Benutzers, ohne Anmeldung mit denen des Benutzers unter „Ausführen als“. Nur einschalten, wenn du diese Karten nutzt.",
-    "showUsersOnLoginScreen": "Benutzer auf dem Anmeldebildschirm anzeigen",
     "Shuffle (SHUFFLE)": "Zufallswiedergabe (SHUFFLE)",
     "Shutter": "Verschluss",
     "shutter — shutter": "shutter — Rollladen",

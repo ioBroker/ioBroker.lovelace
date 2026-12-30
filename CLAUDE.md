@@ -180,6 +180,7 @@ With the setting `auth` the frontend logs in against the ioBroker users: `/auth/
 - A session ends after `SESSION_TTL` (30 days) without use, by logout, or when its user is deleted, disabled or gets a new password (`_onUserChange()` from `onObjectChange`, checked again at every renewal). "Use" is a renewal or a websocket message, so an open dashboard keeps its login.
 - A websocket lives as long as its session, not as long as the access token it was opened with.
 - The logout posts a form with the refresh token as `token` to `/auth/revoke` (older frontends: to `/auth/token` with `action: revoke`).
+- `/auth/providers` is asked before the login, so it names no users (the frontend shows none anyway; the setting `showUsersOnLoginScreen` is gone).
 
 Who is an administrator is decided by `_getCurrentUser()` (`system.user.admin`, or owner / member of the owner group of `lovelace.<n>.configuration`). The frontend only hides things, so the server enforces it: `requiresAdmin()` in `src/lib/adminCommands.ts` lists the websocket commands that change the configuration (refused with `unauthorized`), and `get_panels` leaves out panels with `require_admin` (`panelsForUser()`), as Home Assistant does. Add a new command that changes configuration to that list.
 

@@ -77,7 +77,6 @@ describe('modules/person translated user names (#731 follow-up)', function () {
 
         // 'de' is missing -> English is the fallback, never the object.
         expect(mod.usersCache['system.user.admin'].name).to.equal('Administrator');
-        expect(mod.getShorList()).to.deep.equal({ 'system.user.admin': 'Administrator' });
     });
 });
 
