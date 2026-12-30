@@ -191,3 +191,82 @@ describe('modules/history response type per request kind', function () {
         expect(sent[0].result).to.deep.equal({ 'sensor.x': [] });
     });
 });
+
+describe('modules/history http request (/api/history/period)', function () {
+    const entity = {
+        entity_id: 'sensor.x',
+        state: '5',
+        attributes: {},
+        context: { STATE: { getId: 'js.0.x', historyParser: (_i: string, v: unknown) => String(v) }, ATTRIBUTES: [] },
+    };
+
+    function makeRequestModule(): { mod: any; asked: string[] } {
+        const asked: string[] = [];
+        const adapter = {
+            config: { history: 'history.0', historyMaxCount: 100 },
+            log: { debug: () => {}, warn: () => {}, error: () => {} },
+            sendToAsync: (_instance: string, _command: string, message: { id: string }) => {
+                asked.push(message.id);
+                return Promise.resolve({ result: [{ ts: 1000, val: 5 }] });
+            },
+        };
+        const entityData = {
+            entityId2Entity: { [entity.entity_id]: entity },
+            iobID2entity: { [entity.context.STATE.getId]: [entity] },
+        };
+        const mod = new HistoryModule({ adapter, entityData, personModule: { getUserIDFromName: () => '' } });
+        return { mod, asked };
+    }
+
+    function makeResponse(): { res: any; answer: { status?: number; body?: any } } {
+        const answer: { status?: number; body?: any } = {};
+        const res = {
+            json: (body: unknown) => {
+                answer.body = body;
+            },
+            status: (code: number) => {
+                answer.status = code;
+                return res;
+            },
+        };
+        return { res, answer };
+    }
+
+    const params = { start: '2026-06-15T00:00:00.000Z' };
+
+    it('refuses a request without filter_entity_id instead of failing', async function () {
+        const { mod, asked } = makeRequestModule();
+        const { res, answer } = makeResponse();
+        await mod.processRequest({ query: {}, params }, res);
+
+        expect(answer.status).to.equal(400);
+        expect(answer.body).to.deep.equal({ message: 'filter_entity_id is missing' });
+        expect(asked).to.have.lengthOf(0);
+    });
+
+    it('answers with the history of the entity that was asked for', async function () {
+        const { mod, asked } = makeRequestModule();
+        const { res, answer } = makeResponse();
+        await mod.processRequest(
+            { query: { filter_entity_id: 'sensor.x', end_time: '2026-06-15T01:00:00.000Z' }, params },
+            res,
+        );
+
+        expect(asked).to.deep.equal(['js.0.x']);
+        expect(answer.status).to.equal(undefined);
+        expect(answer.body).to.have.lengthOf(1);
+        expect(answer.body[0][0]).to.include({ entity_id: 'sensor.x', state: '5' });
+    });
+
+    it('takes a filter_entity_id that is given twice as a list', async function () {
+        const { mod, asked } = makeRequestModule();
+        const { res, answer } = makeResponse();
+        await mod.processRequest(
+            { query: { filter_entity_id: ['sensor.x', 'sensor.x'], end_time: '2026-06-15T01:00:00.000Z' }, params },
+            res,
+        );
+
+        expect(answer.status).to.equal(undefined);
+        expect(asked).to.include('js.0.x');
+    });
+});

@@ -90,6 +90,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) The page of an alias device links the device behind it, and the other way round
 * (Garfonso/Claude) "About" and "System information" show the ioBroker installation and the system health of admin
 * (Garfonso/Claude) Logout ends the session on the server, too
+* (Garfonso/Claude) A history request that names no entity no longer ends the adapter
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`

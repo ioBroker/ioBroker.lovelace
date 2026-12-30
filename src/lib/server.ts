@@ -3074,8 +3074,14 @@ class WebServer {
             await this._modules.mapTiles.serveGlyphs(req, res);
         });
 
-        this._app.get('/api/history/period/:start', async (req: any, res: any) => {
-            void this._modules.history.processRequest(req, res);
+        this._app.get('/api/history/period/:start', (req: any, res: any) => {
+            // a request that fails must not end the adapter (an unhandled rejection does)
+            this._modules.history.processRequest(req, res).catch((err: unknown) => {
+                this.log.warn(`History request ${req.url} failed: ${String(err)}`);
+                if (!res.headersSent) {
+                    res.status(500).json({ message: 'History request failed' });
+                }
+            });
         });
         this._app.get('/api/camera_proxy_stream/:entity_id', async (req: any, res: any) => {
             await this._modules.image.replyWithImage(req, res);
