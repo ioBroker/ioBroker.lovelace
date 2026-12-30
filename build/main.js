@@ -27,6 +27,7 @@ var import_webserver = require("@iobroker/webserver");
 var import_server = __toESM(require("./lib/server"));
 var import_themesYaml = require("./lib/themesYaml");
 var import_stateUsages = require("./lib/stateUsages");
+var import_visuApp = require("./lib/visuApp");
 var import_agentApi = require("./lib/agentApi");
 var import_screenApi = require("./lib/screenApi");
 const words = require("../admin/words");
@@ -229,6 +230,32 @@ function startAdapter(options) {
             });
             entities.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
             adapter.sendTo(obj.from, obj.command, { native: { _entitiesTable: entities } }, obj.callback);
+          }
+        } else if (obj.command === "qrCode") {
+          if (!String(obj.from).startsWith("system.adapter.admin.")) {
+            adapter.log.warn(`qrCode asked by ${obj.from}: refused, only admin gets it.`);
+            answer({ error: "only for admin" });
+          } else {
+            answer(
+              (0, import_visuApp.buildVisuAppPayload)({
+                namespace: adapter.namespace,
+                host: adapter.host || "",
+                config: adapter.config,
+                getObject: (id) => adapter.getForeignObjectAsync(id),
+                getInstances: async (name) => (await adapter.getObjectViewAsync("system", "instance", {
+                  startkey: `system.adapter.${name}.`,
+                  endkey: `system.adapter.${name}.\u9999`
+                })).rows.map((row) => row.value),
+                isAlive: async (instance) => {
+                  var _a2;
+                  return !!((_a2 = await adapter.getForeignStateAsync(`system.adapter.${instance}.alive`)) == null ? void 0 : _a2.val);
+                },
+                sendTo: (instance, command, message) => adapter.sendToAsync(instance, command, message, {
+                  timeout: 5e3
+                }),
+                log: adapter.log
+              }).then((result) => result.payload)
+            );
           }
         } else if (obj.command === "send") {
           void adapter.apiServer.onStateChange(`${adapter.namespace}.notifications.add`, {
