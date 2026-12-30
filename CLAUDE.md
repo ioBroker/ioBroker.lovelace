@@ -174,7 +174,16 @@ Beyond the classic messages (`auth`, `subscribe_events`, `get_states`, `get_conf
 - `lovelace/config` with `url_path: 'lovelace'` is the **main** dashboard config — treat `'lovelace'` like `null`, not as a separately-stored dashboard, or the dashboard renders empty.
 
 #### Login
-With the setting `auth` the frontend logs in against the ioBroker users: `/auth/login_flow` → `/auth/token` (`onAuth()` in `server.ts`; sessions in `_auth_flows`, kept in the state `session`). The logout posts a form with the refresh token as `token` to `/auth/revoke` (older frontends: to `/auth/token` with `action: revoke`); `_revokeSession()` ends the session and closes its connections. A session ends `ttl` seconds after the login: the frontend asks for a new token only once the old one ran out, and the server refuses it then (`login_expired`).
+With the setting `auth` the frontend logs in against the ioBroker users: `/auth/login_flow` → `/auth/token` (`onAuth()` in `server.ts`). The sessions live in `_auth_flows` (kept in the state `session`); what a session is and when it ends is in `src/lib/authSessions.ts`:
+- Access tokens are short-lived (setting `ttl`, seconds). A session can hold several at once: the frontend renews only when it needs a token, and tabs share the stored tokens.
+- The refresh token **never changes** — the frontend keeps the one of the login and ignores any other. A renewal that fails must answer **400** (`invalid_grant`): that is what makes the frontend show the login page.
+- A session ends after `SESSION_TTL` (30 days) without use, by logout, or when its user is deleted, disabled or gets a new password (`_onUserChange()` from `onObjectChange`, checked again at every renewal). "Use" is a renewal or a websocket message, so an open dashboard keeps its login.
+- A websocket lives as long as its session, not as long as the access token it was opened with.
+- The logout posts a form with the refresh token as `token` to `/auth/revoke` (older frontends: to `/auth/token` with `action: revoke`).
+
+Who is an administrator is decided by `_getCurrentUser()` (`system.user.admin`, or owner / member of the owner group of `lovelace.<n>.configuration`). The frontend only hides things, so the server enforces it: `requiresAdmin()` in `src/lib/adminCommands.ts` lists the websocket commands that change the configuration (refused with `unauthorized`), and `get_panels` leaves out panels with `require_admin` (`panelsForUser()`), as Home Assistant does. Add a new command that changes configuration to that list.
+
+Everything thrown while a websocket message is handled is caught where the handler is registered (`onMessage(...).catch`); an unhandled rejection would terminate the adapter.
 
 #### get_states shape
 The WS `get_states` handler returns `_getFrontendStates()` — a clean array of HA `HassEntity` objects `{ entity_id, state, attributes, last_changed, last_updated, context: { id, parent_id: null, user_id: null } }`. It deliberately does **not** serialize the internal entities (their `context.STATE`/`ATTRIBUTES`/`COMMANDS` carry adapter internals and could introduce circular references). `getHassStates()` (returns the raw `entityData.entities`) is kept for internal callers only — `main.ts` browse / duplicate-id checks and the integration-test harness — not for the wire.

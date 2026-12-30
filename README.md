@@ -98,6 +98,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) "About" and "System information" show the ioBroker installation and the system health of admin
 * (Garfonso/Claude) Logout ends the session on the server, too
 * (Garfonso/Claude) A history request that names no entity no longer ends the adapter
+* (Garfonso/Claude) A login lasts as long as it is used (30 days without use) instead of ending after the "Login timeout"; a new password or a disabled user ends it
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`

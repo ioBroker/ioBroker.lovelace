@@ -7,6 +7,7 @@
 * [Televisions](#televisions)
 * [Where a datapoint is used](#where-a-datapoint-is-used)
 * [For AI agents and scripts](#for-ai-agents-and-scripts)
+* [Login and users](#login-and-users)
 * [Trouble shooting](#trouble-shooting)
 
 ## Notifications
@@ -149,6 +150,20 @@ the `instances.<browser>.toast` / `.popup` / `.path` states do, but as a command
 These are the commands `screen.getScreens`, `screen.show`, `screen.hide` and `screen.ask` of the shared catalog of
 sendTo commands, so ioBroker.assistant can do "show the front door camera on the kitchen tablet" with this adapter
 without knowing it. A browser is a screen only while it is open.
+
+## Login and users
+With the setting "Authentication" the dashboard asks for a login. The users and their passwords are the users of ioBroker (admin → Users); the adapter has none of its own.
+
+* A login lasts as long as it is used: it ends after 30 days without use, on logout, or when the password of the user changes or the user is disabled. Without "Keep me logged in" the browser forgets it when the tab is closed.
+* The settings (and everything that changes the configuration: editing dashboards, entities, areas, the energy settings) are for administrators. An administrator is the user `admin` and every user that owns the object `lovelace.<n>.configuration` or is a member of its group (by default the group "Administrator"). Everybody else can look at the dashboards and switch devices.
+
+### Forgot your password
+The password is the one of the ioBroker user:
+
+* Somebody who can still log in to admin sets a new one there: Users → edit the user → new password.
+* If nobody can log in to admin any more, set it on the server (console or SSH): `iobroker user passwd <user>`, e.g. `iobroker user passwd admin`. It asks for the new password.
+
+A new password ends all logins of that user in Lovelace.
 
 ## Trouble shooting
 If you messed up the YAML code and see a blank page but still have the top menu, enable edit mode (if not already enabled) from the menu and then open the menu again to access the "RAW Yaml Editor", where you see the complete YAML code and can clean it up.

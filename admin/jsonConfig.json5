@@ -142,7 +142,8 @@
         },
         "ttl": {
           "type": "number",
-          "label": "Login timeout(sec)",
+          "label": "Lifetime of an access token (sec)",
+          "help": "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.",
           "hidden": "!data.auth",
           "min": 60,
           "xs": 12,

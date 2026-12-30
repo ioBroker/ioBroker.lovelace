@@ -208,7 +208,6 @@
     "lock — on: Unlocked / off: Locked": "lock — on: Déverrouillé / off: Verrouillé",
     "Lock / unlock (SET)": "Verrouiller/déverrouiller (SET)",
     "Lock states": "States de la serrure",
-    "Login timeout(sec)": "Délai de connexion (en secondes)",
     "Longitude": "Longitude",
     "Longitude state": "State de longitude",
     "lovelace adapter settings": "Paramètres d'adaptateur pour lovelace",
@@ -455,5 +454,7 @@
     "Every key of the device": "Toutes les touches de l'appareil",
     "No key buttons": "Aucun bouton de touche",
     "Assistant instance": "Instance de l'assistant",
-    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "La boîte de dialogue Assist interroge cette instance d'ioBroker.assistant : par texte et, si la voix y est activée, par microphone. Sans instance, les questions sont écrites dans l'état conversation."
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "La boîte de dialogue Assist interroge cette instance d'ioBroker.assistant : par texte et, si la voix y est activée, par microphone. Sans instance, les questions sont écrites dans l'état conversation.",
+    "Lifetime of an access token (sec)": "Validité d'un jeton d'accès (s)",
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Le navigateur renouvelle le jeton de lui-même. Une connexion prend fin après 30 jours sans utilisation, à la déconnexion ou lorsque le mot de passe de l'utilisateur change."
 }

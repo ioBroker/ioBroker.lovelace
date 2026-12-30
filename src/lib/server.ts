@@ -61,6 +61,19 @@ import TemplateModule from './modules/template';
 import ConditionModule from './modules/condition';
 import CompatModule from './modules/compat';
 import SystemHealthModule from './modules/systemHealth';
+import {
+    type AuthSession,
+    type AuthSessions,
+    TIMEOUT_PASSWORD_ENTER,
+    addAccessToken,
+    findSessionByAccessToken,
+    findSessionByRefreshToken,
+    isSessionAlive,
+    passwordFingerprint,
+    removeExpiredSessions,
+    sessionsToEndForUser,
+    touchSession,
+} from './authSessions';
 import MediaSourceModule from './modules/mediaSource';
 import SearchModule from './modules/search';
 import ImageModule from './modules/image';
@@ -131,7 +144,6 @@ const CONVERTIBLE_UNITS: Record<string, string[]> = {
     distance: ['km', 'm', 'cm', 'mm', 'mi', 'yd', 'in', 'ft', 'nmi'],
 };
 
-const TIMEOUT_PASSWORD_ENTER = 180000; // 3 min
 const TIMEOUT_AUTH_CODE = 10000; // 10sec
 const ROOT_DIR = '../../hass_frontend';
 
@@ -273,7 +285,9 @@ class WebServer {
 
     private _app: any;
 
-    private _auth_flows: any;
+    private _auth_flows: AuthSessions;
+    /** a session was used since the sessions were stored the last time */
+    private _authDirty = false;
 
     private _objectData: {
         objects: Record<string, any>;
@@ -482,12 +496,7 @@ class WebServer {
                         !entityData.entityIconUrls.includes(url)
                     ) {
                         if (accessToken) {
-                            const now = Date.now();
-                            const flowId = Object.keys(this._auth_flows).find(
-                                fId =>
-                                    this._auth_flows[fId].access_token === accessToken &&
-                                    now - this._auth_flows[fId].ts < this._auth_flows[fId].auth_ttl,
-                            );
+                            const flowId = findSessionByAccessToken(this._auth_flows, accessToken, Date.now());
                             if (!flowId) {
                                 throw new Error('Invalid token!');
                             }
@@ -621,25 +630,14 @@ class WebServer {
      * Remove auth sessions that expired.
      */
     clearAuth() {
-        const now = Date.now();
-        let changed = false;
-        Object.keys(this._auth_flows).forEach(flowId => {
-            const flow = this._auth_flows[flowId];
-            if (flow.auth_ttl) {
-                if (now - flow.ts > flow.auth_ttl) {
-                    this.log.debug(`Deleted old flowId ${flow.username} ${flowId}`);
-                    delete this._auth_flows[flowId];
-                    changed = true;
-                }
-            } else {
-                if (now - flow.ts > TIMEOUT_PASSWORD_ENTER) {
-                    this.log.debug(`Deleted old flowId (no password) ${flowId}`);
-                    delete this._auth_flows[flowId];
-                    changed = true;
-                }
-            }
-        });
-        changed && this._saveAuth();
+        const removed = removeExpiredSessions(this._auth_flows, Date.now());
+        if (removed.length) {
+            this.log.debug(`Removed ${removed.length} expired session(s) or login form(s).`);
+        }
+        if (removed.length || this._authDirty) {
+            this._authDirty = false;
+            this._saveAuth();
+        }
     }
 
     /**
@@ -2521,18 +2519,15 @@ class WebServer {
             } else {
                 generateRandomToken((_err, access_token) => {
                     generateRandomToken((_err, refresh_token) => {
-                        this.log.debug(`generate new access token ${JSON.stringify(req.body)}`);
-
                         const flow = this._auth_flows[flowId];
-                        //access_token: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiI5Yjc5Y2Q2OTZmN2U0ZDc2OTg1NGU4NGQ3YmY4NzNlMyIsImlhdCI6MTU1ODAwOTE1MywiZXhwIjoxNTU4MDEwOTUzfQ.QL9qA0QeOxfMoxPUfxH1kEZDGnDNlSHbQeMF8z2xLw0',
-                        flow.access_token = access_token;
+                        // the code is good for one exchange
+                        delete flow.auth_code;
                         flow.refresh_token = refresh_token;
-                        flow.auth_ttl = this.config.ttl * 1000;
-                        flow.ts = now;
+                        addAccessToken(flow, access_token!, this._accessTokenTtl(), now);
 
                         res.json({
                             access_token: flow.access_token,
-                            expires_in: Math.round(flow.auth_ttl / 1000),
+                            expires_in: Math.round(this._accessTokenTtl() / 1000),
                             refresh_token: flow.refresh_token,
                             token_type: 'Bearer',
                         });
@@ -2541,35 +2536,123 @@ class WebServer {
                 });
             }
         } else if (req.body.grant_type === 'refresh_token') {
-            const flowId = Object.keys(this._auth_flows).find(
-                flowId =>
-                    this._auth_flows[flowId].refresh_token === req.body.refresh_token &&
-                    now - this._auth_flows[flowId].ts < this._auth_flows[flowId].auth_ttl,
-            );
+            // The browser asks for a new access token once the old one ran out. The refresh token stays
+            // the same: the frontend keeps the one of the login and ignores any other.
+            const flowId = findSessionByRefreshToken(this._auth_flows, req.body.refresh_token, now);
+            const refuse = (): void => {
+                // 400 is what tells the frontend that the login is over (it then shows the login page)
+                res.status(400).json({ error: 'invalid_grant', error_description: 'Login expired' });
+            };
             if (!flowId) {
-                res.status(200).json({ errors: { abort: 'login_expired' } });
-            } else {
-                generateRandomToken((_err, access_token) => {
-                    generateRandomToken((_err, refresh_token) => {
-                        this.log.debug(`generate access token${JSON.stringify(req.body)}`);
-
-                        const flow = this._auth_flows[flowId];
-                        //access_token: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiI5Yjc5Y2Q2OTZmN2U0ZDc2OTg1NGU4NGQ3YmY4NzNlMyIsImlhdCI6MTU1ODAwOTE1MywiZXhwIjoxNTU4MDEwOTUzfQ.QL9qA0QeOxfMoxPUfxH1kEZDGnDNlSHbQeMF8z2xLw0',
-                        flow.access_token = access_token;
-                        flow.refresh_token = refresh_token;
-                        flow.auth_ttl = this.config.ttl * 1000;
-                        flow.ts = now;
-
-                        res.json({
-                            access_token: flow.access_token,
-                            expires_in: Math.round(flow.auth_ttl / 1000),
-                            refresh_token: flow.refresh_token,
-                            token_type: 'Bearer',
-                        });
-                        this._saveAuth();
-                    });
-                });
+                refuse();
+                return;
             }
+            void this._sessionUserChanged(this._auth_flows[flowId]).then(changed => {
+                if (changed) {
+                    this.log.info(`Login of ${this._auth_flows[flowId]?.username} ended: user or password changed.`);
+                    this._endSession(flowId);
+                    refuse();
+                    return;
+                }
+                generateRandomToken((_err, access_token) => {
+                    const flow = this._auth_flows[flowId];
+                    if (!flow) {
+                        // logged out in the meantime
+                        refuse();
+                        return;
+                    }
+                    addAccessToken(flow, access_token!, this._accessTokenTtl(), Date.now());
+                    res.json({
+                        access_token: flow.access_token,
+                        expires_in: Math.round(this._accessTokenTtl() / 1000),
+                        token_type: 'Bearer',
+                    });
+                    this._saveAuth();
+                });
+            });
+        }
+    }
+
+    /**
+     * How long an access token is good, from the setting "ttl" (seconds, at least a minute).
+     *
+     * @returns lifetime in ms
+     */
+    _accessTokenTtl(): number {
+        const seconds = Number(this.config.ttl);
+        return (Number.isFinite(seconds) && seconds >= 60 ? seconds : 3600) * 1000;
+    }
+
+    /**
+     * Whether the user of a session is gone, disabled or has another password than at the login.
+     *
+     * @param session the session
+     * @returns true if the session must not go on
+     */
+    async _sessionUserChanged(session: AuthSession | undefined): Promise<boolean> {
+        if (!session?.username) {
+            return true;
+        }
+        try {
+            const user = await this.adapter.getForeignObjectAsync(this._sessionUserId(session));
+            return sessionsToEndForUser({ session }, () => true, user).length > 0;
+        } catch (e: any) {
+            // not being able to ask is no reason to throw everybody out
+            this.log.warn(`Cannot check the user of a login: ${e?.message || e}`);
+            return false;
+        }
+    }
+
+    /**
+     * The ioBroker user of a session.
+     *
+     * @param session the session
+     * @returns id of the user object
+     */
+    _sessionUserId(session: AuthSession): string {
+        // a session of an older adapter version only knows the name
+        session.user_id ||= this._modules.person.getUserIDFromName(session.username);
+        return session.user_id;
+    }
+
+    /**
+     * End a session: its tokens are no longer accepted and its open connections are closed.
+     *
+     * @param flowId id of the session
+     */
+    _endSession(flowId: string): void {
+        if (!this._auth_flows[flowId]) {
+            return;
+        }
+        delete this._auth_flows[flowId];
+        this._saveAuth();
+        // a connection holds the session object itself, so it would go on working: close the ones of this login
+        this._wss?.clients.forEach((client: any) => {
+            if (client.__auth?.flowId === flowId) {
+                client.close();
+            }
+        });
+    }
+
+    /**
+     * A user object changed: the logins of a user that was deleted or disabled, or whose password is a
+     * new one, end at once.
+     *
+     * @param id id of the user object
+     * @param obj the user object, null if it was deleted
+     */
+    _onUserChange(id: string, obj: any): void {
+        if (this.config.auth === false) {
+            return;
+        }
+        const ended = sessionsToEndForUser(
+            this._auth_flows,
+            session => !!session.username && this._sessionUserId(session) === id,
+            obj,
+        );
+        if (ended.length) {
+            this.log.info(`${ended.length} login(s) of ${id} ended: user or password changed.`);
+            ended.forEach(flowId => this._endSession(flowId));
         }
     }
 
@@ -2671,21 +2754,11 @@ class WebServer {
      * @returns whether there was such a session
      */
     _revokeSession(token: unknown): boolean {
-        const flowId =
-            typeof token === 'string' && token
-                ? Object.keys(this._auth_flows).find(id => this._auth_flows[id].refresh_token === token)
-                : undefined;
+        const flowId = findSessionByRefreshToken(this._auth_flows, token);
         if (!flowId) {
             return false;
         }
-        delete this._auth_flows[flowId];
-        this._saveAuth();
-        // a connection holds the session object itself, so it would go on working: close the ones of this login
-        this._wss?.clients.forEach((client: any) => {
-            if (client.__auth?.flowId === flowId) {
-                client.close();
-            }
-        });
+        this._endSession(flowId);
         return true;
     }
 
@@ -2785,17 +2858,35 @@ class WebServer {
 
                     if (result) {
                         generateRandomToken((_err, auth_code) => {
-                            this._auth_flows[req.params.id].auth_code = auth_code;
-                            this._auth_flows[req.params.id].client_id = s.client_id;
-                            this._auth_flows[req.params.id].username = s.username;
-                            this._auth_flows[req.params.id].ts = Date.now();
+                            const flow = this._auth_flows[req.params.id];
+                            if (!flow) {
+                                // the form was given up while the password was checked
+                                res.status(200).json({ abort: { reason: 'login_expired' } });
+                                return;
+                            }
+                            flow.auth_code = auth_code;
+                            flow.client_id = s.client_id;
+                            flow.username = s.username;
+                            flow.user_id = this._modules.person.getUserIDFromName(s.username);
+                            flow.ts = Date.now();
 
                             ourResult.result = auth_code;
                             ourResult.title = 'ioBroker Local';
                             ourResult.type = 'create_entry';
 
-                            this._saveAuth();
-                            res.status(200).json(ourResult);
+                            // what the password was at the login, so a new password ends the session
+                            void this.adapter
+                                .getForeignObjectAsync(flow.user_id)
+                                .then(
+                                    (user: any) => {
+                                        flow.password = passwordFingerprint(user?.common?.password);
+                                    },
+                                    () => {},
+                                )
+                                .then(() => {
+                                    this._saveAuth();
+                                    res.status(200).json(ourResult);
+                                });
                         });
                     } else {
                         ourResult.errors = { base: 'invalid_auth' };
@@ -2843,20 +2934,15 @@ class WebServer {
                             : ''; // "'Bearer '.length
                         access_token = access_token || req.query.token;
                         if (!access_token) {
-                            this.log.warn('Auth token not found! Close connection.');
-                            res.status(200).json({ abort: { reason: 'login_expired' } });
+                            this.log.debug(`No token for ${req.url}.`);
+                            res.status(401).json({ abort: { reason: 'login_expired' } });
                             return;
                         } else {
-                            const now = Date.now();
-                            const flowId = Object.keys(this._auth_flows).find(
-                                _flowId =>
-                                    this._auth_flows[_flowId].access_token === access_token &&
-                                    now - this._auth_flows[_flowId].ts < this._auth_flows[_flowId].auth_ttl,
-                            );
+                            const flowId = findSessionByAccessToken(this._auth_flows, access_token, Date.now());
 
                             if (!flowId) {
-                                this.log.warn('Auth token is expired!');
-                                res.status(200).json({ abort: { reason: 'login_expired' } });
+                                this.log.debug(`Token for ${req.url} is unknown or ran out.`);
+                                res.status(401).json({ abort: { reason: 'login_expired' } });
                                 return;
                             } else {
                                 req._user = this._auth_flows[flowId].username;
@@ -3571,11 +3657,7 @@ class WebServer {
                     return ws.send(JSON.stringify({ type: 'auth_ok', ha_version: VERSION }));
                 }
 
-                const flowId = Object.keys(this._auth_flows).find(
-                    flowId =>
-                        this._auth_flows[flowId].access_token === message.access_token &&
-                        now - this._auth_flows[flowId].ts < this._auth_flows[flowId].auth_ttl,
-                );
+                const flowId = findSessionByAccessToken(this._auth_flows, message.access_token, now);
                 if (!flowId) {
                     this.log.warn(`HASS auth_invalid: ${message.access_token}`);
                     ws.send(JSON.stringify({ type: 'auth_invalid', message: 'Invalid access token or password' }));
@@ -3583,6 +3665,7 @@ class WebServer {
                 } else {
                     ws.__auth = this._auth_flows[flowId];
                     ws.__auth.flowId = flowId;
+                    this._authDirty = touchSession(ws.__auth, now) || this._authDirty;
                     ws.send(JSON.stringify({ type: 'auth_ok', ha_version: VERSION }));
                 }
                 return;
@@ -3595,12 +3678,16 @@ class WebServer {
                     ws.send(JSON.stringify({ type: 'auth_invalid', message: 'Invalid access token or password' }));
                     ws.close();
                     return;
-                } else if (now - ws.__auth.ts > ws.__auth.auth_ttl) {
-                    this.log.warn('Auth token is expired! Close connection.');
+                } else if (this._auth_flows[ws.__auth.flowId] !== ws.__auth || !isSessionAlive(ws.__auth, now)) {
+                    // The connection lives as long as its login, as in Home Assistant, not as long as the
+                    // access token it was opened with: the frontend only renews a token when it needs one.
+                    this.log.info(`Login of ${ws.__auth.username} is over. Close connection.`);
                     ws.send(JSON.stringify({ type: 'auth_invalid', result: false, ha_version: VERSION }));
                     ws.close();
                     return;
                 }
+                // a dashboard that is in use keeps its login
+                this._authDirty = touchSession(ws.__auth, now) || this._authDirty;
             }
 
             if (message.type === 'subscribe_events') {
@@ -3942,6 +4029,9 @@ class WebServer {
         // Diagnostic: which object changed and which adapter wrote it. Helps spot an adapter that
         // spams object changes (we subscribe to all objects to auto-detect new devices anywhere).
         this.log.debug(`onObjectChange: ${id}${obj ? ` (from ${String(obj.from)})` : ' (deleted)'}`);
+        if (id.startsWith('system.user.')) {
+            this._onUserChange(id, obj);
+        }
         if (obj) {
             if (obj.type === 'state' || obj.type === 'channel' || obj.type === 'device') {
                 if (

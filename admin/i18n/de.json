@@ -208,7 +208,6 @@
     "lock — on: Unlocked / off: Locked": "lock — an: Entriegelt / aus: Verriegelt",
     "Lock / unlock (SET)": "Ver-/Entriegeln (SET)",
     "Lock states": "Schloss-States",
-    "Login timeout(sec)": "Anmeldezeitlimit (Sek.)",
     "Longitude": "Längengrad",
     "Longitude state": "Längengrad (State)",
     "lovelace adapter settings": "Adaptereinstellungen für lovelace",
@@ -455,5 +454,7 @@
     "Every key of the device": "Alle Tasten des Geräts",
     "No key buttons": "Keine Tasten-Buttons",
     "Assistant instance": "Assistant-Instanz",
-    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Der Assist-Dialog fragt diese Instanz von ioBroker.assistant: per Text und, wenn dort Sprache aktiviert ist, per Mikrofon. Ohne Instanz werden Fragen in den State conversation geschrieben."
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Der Assist-Dialog fragt diese Instanz von ioBroker.assistant: per Text und, wenn dort Sprache aktiviert ist, per Mikrofon. Ohne Instanz werden Fragen in den State conversation geschrieben.",
+    "Lifetime of an access token (sec)": "Gültigkeit eines Zugriffstokens (Sek.)",
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Der Browser erneuert das Token von selbst. Eine Anmeldung endet nach 30 Tagen ohne Nutzung, beim Abmelden oder wenn das Passwort des Benutzers geändert wird."
 }

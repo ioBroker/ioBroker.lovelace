@@ -7,6 +7,7 @@
 * [Fernseher](#fernseher)
 * [Wo ein Datenpunkt verwendet wird](#wo-ein-datenpunkt-verwendet-wird)
 * [Für KI-Agenten und Skripte](#für-ki-agenten-und-skripte)
+* [Anmeldung und Benutzer](#anmeldung-und-benutzer)
 * [Fehlersuche](#fehlersuche)
 
 ## Benachrichtigungen
@@ -155,6 +156,20 @@ dasselbe, was die Status `instances.<browser>.toast` / `.popup` / `.path` machen
 Das sind die Kommandos `screen.getScreens`, `screen.show`, `screen.hide` und `screen.ask` aus dem gemeinsamen
 Katalog der sendTo-Kommandos. ioBroker.assistant kann damit "zeig die Haustürkamera auf dem Küchen-Tablet" mit
 diesem Adapter, ohne ihn zu kennen. Ein Browser ist nur ein Bildschirm, solange er offen ist.
+
+## Anmeldung und Benutzer
+Mit der Einstellung „Authentifizierung“ fragt das Dashboard nach einer Anmeldung. Benutzer und Passwörter sind die Benutzer von ioBroker (Admin → Benutzer); der Adapter hat keine eigenen.
+
+* Eine Anmeldung hält, solange sie genutzt wird: Sie endet nach 30 Tagen ohne Nutzung, beim Abmelden, oder wenn das Passwort des Benutzers geändert oder der Benutzer deaktiviert wird. Ohne „Angemeldet bleiben“ vergisst der Browser sie, wenn der Tab geschlossen wird.
+* Die Einstellungen (und alles, was die Konfiguration ändert: Dashboards bearbeiten, Entities, Bereiche, Energie-Einstellungen) sind Administratoren vorbehalten. Administrator ist der Benutzer `admin` und jeder Benutzer, dem das Objekt `lovelace.<n>.configuration` gehört oder der Mitglied seiner Gruppe ist (standardmäßig die Gruppe „Administrator“). Alle anderen können die Dashboards ansehen und Geräte schalten.
+
+### Passwort vergessen
+Das Passwort ist das des ioBroker-Benutzers:
+
+* Wer sich noch im Admin anmelden kann, setzt dort ein neues: Benutzer → Benutzer bearbeiten → neues Passwort.
+* Kann sich niemand mehr im Admin anmelden, auf dem Server (Konsole oder SSH) setzen: `iobroker user passwd <Benutzer>`, z. B. `iobroker user passwd admin`. Der Befehl fragt nach dem neuen Passwort.
+
+Ein neues Passwort beendet alle Anmeldungen dieses Benutzers in Lovelace.
 
 ## Fehlersuche
 Wenn der YAML-Code kaputt ist und eine leere Seite erscheint, aber das obere Menü noch da ist, kann man im Menü den Bearbeitungsmodus aktivieren (falls noch nicht aktiv) und dann über das Menü den „RAW Yaml Editor“ öffnen, in dem der vollständige YAML-Code steht und bereinigt werden kann.

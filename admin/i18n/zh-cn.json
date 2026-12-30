@@ -208,7 +208,6 @@
     "lock — on: Unlocked / off: Locked": "lock — 开: 已解锁 / 关: 已锁定",
     "Lock / unlock (SET)": "上锁/开锁 (SET)",
     "Lock states": "门锁 state",
-    "Login timeout(sec)": "登录超时(sec)",
     "Longitude": "经度",
     "Longitude state": "经度 state",
     "lovelace adapter settings": "lovelace的适配器设置",
@@ -455,5 +454,7 @@
     "Every key of the device": "设备的所有按键",
     "No key buttons": "不创建按键按钮",
     "Assistant instance": "助手实例",
-    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Assist 对话框向此 ioBroker.assistant 实例提问：通过文字，如果那里启用了语音，也可通过麦克风。没有实例时，问题会写入状态 conversation。"
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Assist 对话框向此 ioBroker.assistant 实例提问：通过文字，如果那里启用了语音，也可通过麦克风。没有实例时，问题会写入状态 conversation。",
+    "Lifetime of an access token (sec)": "访问令牌的有效期（秒）",
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "浏览器会自行续期令牌。登录在 30 天未使用、注销或用户密码更改后结束。"
 }

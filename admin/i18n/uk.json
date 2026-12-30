@@ -208,7 +208,6 @@
     "lock — on: Unlocked / off: Locked": "lock — увімк: Розблоковано / вимк: Заблоковано",
     "Lock / unlock (SET)": "Замкнути/відімкнути (SET)",
     "Lock states": "States замка",
-    "Login timeout(sec)": "Час очікування входу (с)",
     "Longitude": "Довгота",
     "Longitude state": "State довготи",
     "lovelace adapter settings": "Налаштування адаптера для lovelace",
@@ -455,5 +454,7 @@
     "Every key of the device": "Усі кнопки пристрою",
     "No key buttons": "Без кнопок",
     "Assistant instance": "Екземпляр асистента",
-    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Діалог Assist звертається до цього екземпляра ioBroker.assistant: текстом і, якщо там увімкнено голос, через мікрофон. Без екземпляра запитання записуються у стан conversation."
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Діалог Assist звертається до цього екземпляра ioBroker.assistant: текстом і, якщо там увімкнено голос, через мікрофон. Без екземпляра запитання записуються у стан conversation.",
+    "Lifetime of an access token (sec)": "Термін дії токена доступу (с)",
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Браузер сам оновлює токен. Вхід завершується через 30 днів без використання, під час виходу або коли змінюється пароль користувача."
 }
