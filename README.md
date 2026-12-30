@@ -11,7 +11,14 @@
 
 ## lovelace adapter for ioBroker
 
-With this adapter, you can build visualization for ioBroker with Home Assistant Lovelace UI.
+A visualization for ioBroker that you click together from cards instead of drawing it. The adapter brings the dashboard of Home Assistant (the Lovelace UI) to ioBroker and shows your ioBroker devices in it. Home Assistant itself is not needed.
+
+* **Cards instead of pixels**: pick a card (light, thermostat, weather, graph, map, camera, …), pick the device, done. Nothing to position, nothing to align.
+* **Edited in the dashboard**: the editor is part of the UI and runs in the browser. Every change shows at once, with the real values of your devices.
+* **One dashboard for every screen**: the same views arrange themselves on a phone, a tablet and a desktop.
+* **Devices come by themselves**: every device with a room and a function is detected and gets the fitting controls. Everything else can be mapped by hand.
+* **Extensible**: custom cards and themes made for Home Assistant work, and the widgets of ioBroker adapters (web components) can be used as cards.
+* **More than switches**: energy dashboard, history, map, calendar, to-do lists, notifications, a chat and voice assistant, users with login.
 
 ## Documentation
 
