@@ -317,6 +317,33 @@ describe('lib/agentApi', function () {
             expect(answer.unknownEntities).to.deep.equal(['light.does_not_exist', 'switch.invented']);
         });
 
+        it('names an entity of a domain the adapter has no entity of, and the target of an action', async function () {
+            const stored: { config?: unknown; urlPath?: string } = {};
+            const answer = (await agentSetDashboardConfig(
+                {
+                    config: {
+                        views: [
+                            {
+                                cards: [
+                                    { type: 'tile', entity: 'vacuum.invented' },
+                                    {
+                                        type: 'button',
+                                        tap_action: {
+                                            action: 'perform-action',
+                                            perform_action: 'light.turn_on',
+                                            target: { entity_id: 'light.target_gone' },
+                                        },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                },
+                context(stored),
+            )) as { unknownEntities: string[] };
+            expect(answer.unknownEntities).to.deep.equal(['light.target_gone', 'vacuum.invented']);
+        });
+
         it('does not take an ioBroker state id or a file name for an entity_id', async function () {
             const stored: { config?: unknown; urlPath?: string } = {};
             const answer = (await agentSetDashboardConfig(
@@ -326,6 +353,14 @@ describe('lib/agentApi', function () {
                             {
                                 cards: [
                                     { type: 'custom:my-card', image: '/local/picture.png', state: 'hm.0.lamp.STATE' },
+                                    // a file and a service that start like an entity of a domain the adapter has
+                                    {
+                                        type: 'button',
+                                        entity: 'light.living_room_lamp',
+                                        image: '/local/light.png',
+                                        tap_action: { action: 'perform-action', perform_action: 'light.turn_on' },
+                                    },
+                                    { type: 'markdown', content: 'Switch light.turn_off or {{ states("light.x") }}' },
                                 ],
                             },
                         ],

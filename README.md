@@ -105,6 +105,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) "Forgot password?" of the login page says how the password is set in ioBroker, and the launch screen shows the ioBroker logo
 * (Garfonso/Claude) Removed the setting "Show users on login screen": the frontend does not show them, and the list of users no longer leaves the adapter without a login
 * (Garfonso/Claude) Reports to the system health of admin: dashboards that show entities which do not exist, a history instance that is missing or disabled
+* (Garfonso/Claude) `setDashboardConfig` no longer takes the name of a service or of a file for an unknown entity
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`

@@ -12,6 +12,7 @@
  * the living room lights" needs exactly that - the entity_ids, because a card is written with them.
  */
 
+import { collectNamedEntityIds } from './health';
 import { DEFAULT_ASK_SECONDS, DEFAULT_SHOW_SECONDS, MAX_ASK_ANSWERS } from './screenApi';
 
 /** One command, as the `commands` list of a `help` answer describes it. */
@@ -491,41 +492,6 @@ export function agentGetDashboardConfig(
     return { dashboard: dashboard.id, name: dashboard.name, config: dashboard.config || { views: [] } };
 }
 
-/** An entity_id in a configuration is `<domain>.<name>`; only a known domain is one. */
-const ENTITY_ID_REG_EX = /\b[a-z_]+\.[a-zA-Z0-9_]+\b/g;
-
-/**
- * The entity_ids a configuration uses that this adapter does not serve. Every string of the configuration is
- * searched; a match counts only when its domain is one the adapter has, so an ioBroker state ID or a path is
- * not mistaken for an entity_id.
- *
- * @param node the configuration or one of its values
- * @param domains the domains this adapter serves
- * @param known the entity_ids this adapter serves
- * @param found collects what is missing
- */
-function collectUnknownEntities(node: unknown, domains: Set<string>, known: Set<string>, found: Set<string>): void {
-    if (typeof node === 'string') {
-        for (const match of node.match(ENTITY_ID_REG_EX) || []) {
-            if (domains.has(match.split('.')[0]) && !known.has(match)) {
-                found.add(match);
-            }
-        }
-        return;
-    }
-    if (Array.isArray(node)) {
-        for (const value of node) {
-            collectUnknownEntities(value, domains, known, found);
-        }
-        return;
-    }
-    if (node && typeof node === 'object') {
-        for (const value of Object.values(node)) {
-            collectUnknownEntities(value, domains, known, found);
-        }
-    }
-}
-
 /**
  * Stores the configuration of a dashboard, after checking that it is one. Answers how many views and cards
  * were stored and which entity_ids of the configuration the adapter does not serve - a card with one of those
@@ -560,15 +526,16 @@ export async function agentSetDashboardConfig(
     }
 
     const known = new Set<string>();
-    const domains = new Set<string>();
     for (const entity of context.entities() as InternalEntity[]) {
         if (entity?.entity_id) {
             known.add(entity.entity_id);
-            domains.add(entity.entity_id.split('.')[0]);
         }
     }
-    const missing = new Set<string>();
-    collectUnknownEntities(config, domains, known, missing);
+    // Only what a field for an entity names, as the system health reads a dashboard: the name of a service
+    // (`light.turn_on`) or of a file (`light.png`) is no entity an agent has to correct.
+    const named = new Set<string>();
+    collectNamedEntityIds(config, named);
+    const missing = [...named].filter(id => !known.has(id));
 
     await context.setDashboardConfig(config, dashboard.id);
     return {
@@ -576,7 +543,7 @@ export async function agentSetDashboardConfig(
         dashboard: dashboard.id,
         views: views.length,
         cards: countCards(views),
-        unknownEntities: [...missing].sort(),
+        unknownEntities: missing.sort(),
     };
 }
 
