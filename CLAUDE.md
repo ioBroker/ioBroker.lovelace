@@ -142,6 +142,7 @@ Modules:
 - `TemplateModule` — `render_template`; subscribes ioBroker states via the injected `subscribeState` callback
 - `CompatModule` — stub/registry replies the newer frontend expects: `repairs/list_issues`, `config/floor_registry/list`, `config/label_registry/list`, `config_entries/*`, `manifest/list`
 - `SearchModule` — `search/related`, `entity/source`
+- `SystemHealthModule` — `system_health/info` (About page; Repairs → "System information"). Facts of the installation come from `os`/`process`, not from `sendToHost`: the About page shows the launch screen until the answer is there. Adds what admin found (`admin.<n>.health.*` states). Only an admin gets more than the installation type. The labels of its rows come from `getTranslations()`, which `frontend/get_translations` merges in for the category `system_health`; the dialog needs `system_health` in `config.components`.
 - `ImageModule` — image/camera proxy endpoints; auth via the injected `resolveUser` callback
 - `storage.ts` — not a class; storage-folder helpers (`STORAGE_PREFIX`, `STORAGE_OBJECTS`, `migrateStorageObjects()`)
 

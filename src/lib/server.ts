@@ -60,6 +60,7 @@ import PANELS from './panels';
 import TemplateModule from './modules/template';
 import ConditionModule from './modules/condition';
 import CompatModule from './modules/compat';
+import SystemHealthModule from './modules/systemHealth';
 import MediaSourceModule from './modules/mediaSource';
 import SearchModule from './modules/search';
 import ImageModule from './modules/image';
@@ -88,6 +89,7 @@ type Modules = {
     template: InstanceType<typeof TemplateModule>;
     condition: InstanceType<typeof ConditionModule>;
     compat: InstanceType<typeof CompatModule>;
+    systemHealth: InstanceType<typeof SystemHealthModule>;
     mediaSource: InstanceType<typeof MediaSourceModule>;
     search: InstanceType<typeof SearchModule>;
     image: InstanceType<typeof ImageModule>;
@@ -442,6 +444,11 @@ class WebServer {
             }),
             compat: new CompatModule({
                 sendResponse: (ws: unknown, id: unknown, result?: unknown) => this._sendResponse(ws, id, result),
+            }),
+            systemHealth: new SystemHealthModule({
+                adapter: this.adapter,
+                isAdmin: async (ws: unknown) => (await this._getCurrentUser(ws)).is_admin,
+                getEntityCount: () => entityData.entities.length,
             }),
             mediaSource: new MediaSourceModule({
                 adapter: this.adapter,
@@ -2146,6 +2153,8 @@ class WebServer {
                 'energy',
                 'notify.html5',
                 'logbook',
+                // the dialog "System information" (Settings -> Repairs) only asks with this
+                'system_health',
             ],
             // example: -> seems to be much more complex. hm.
             // ["default_config", "input_number", "device_automation", "homeassistant_alerts", "api", "script", "trace", "image_upload", "light", "stream", "application_credentials", "tts.google_translate", "number", "network", "switch.dlink", "yamaha_musiccast", "zone", "ssdp", "dhcp", "radio_browser", "websocket_api", "sensor.energy", "scene.homeassistant", "auth", "sun", "switch", "analytics", "select", "cloud", "frontend", "logger", "my", "switch_as_x", "lovelace", "media_player", "mobile_app", "person", "backup", "intent", "input_select", "dlink", "hardware", "repairs", "webhook", "notify.mobile_app", "input_boolean", "tts", "weather.met", "sensor.ondilo_ico", "switch.yamaha_musiccast", "scene", "file_upload", "sensor.sun", "input_datetime", "light.switch_as_x", "met", "homeassistant", "stt", "map", "timer", "automation", "search", "http", "persistent_notification", "logbook", "system_log", "accuweather", "input_text", "number.yamaha_musiccast", "media_player.yamaha_musiccast", "sensor", "ondilo_ico", "conversation", "energy", "input_button", "bluetooth", "sensor.accuweather", "blueprint", "schedule", "tag", "system_health", "zeroconf", "weather", "recorder", "assist_pipeline", "onboarding", "counter", "notify", "diagnostics", "select.yamaha_musiccast", "history", "media_source", "config", "weather.accuweather", "usb"],
@@ -3368,15 +3377,19 @@ class WebServer {
      * Read translations from the filesystem.
      *
      * @param lang language to read the translations in
+     * @param category the kind of translations the frontend asks for, e.g. `system_health`
      * @returns translations as object
      */
-    _getTranslations(lang: any) {
+    _getTranslations(lang: any, category?: unknown) {
+        // the rows of the dialog "System information" are named by the module that fills them
+        const own = category === 'system_health' ? this._modules.systemHealth.getTranslations(lang) : undefined;
         //TODO: why does this only return de?? :-( Is this used at all?
         if (!lang || !['de', 'en', 'ru'].includes(lang)) {
             lang = 'en';
         }
+        const resources = require(`../../lib/translations/${lang}.json`);
         return {
-            resources: require(`../../lib/translations/${lang}.json`),
+            resources: own ? { ...resources, ...own } : resources,
         };
     }
 
@@ -3679,7 +3692,7 @@ class WebServer {
                 );
             } else if (message.type === 'frontend/get_translations') {
                 this.log.debug(`Get translations: ${message.language}`);
-                this._sendResponse(ws, message.id, this._getTranslations(message.language));
+                this._sendResponse(ws, message.id, this._getTranslations(message.language, message.category));
             } else if (message.type === 'frontend/get_icons') {
                 // The frontend fetches per-entity/-domain icon overrides. We have none; reply with empty
                 // resources so the icon lookup resolves (a missing/unknown_command reply rejects the
