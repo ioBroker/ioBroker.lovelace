@@ -129,8 +129,9 @@ describe('health', function () {
                 ],
             };
             expect([...unknownEntitiesOf(config, new Set(['light.known']))]).to.deep.equal([
-                ['light.gone', 'garden'],
-                ['sensor.gone', '#3'],
+                ['light.gone', { label: 'garden', address: 'garden' }],
+                // no path: the frontend finds the view by its position
+                ['sensor.gone', { label: '#3', address: '2' }],
             ]);
         });
 
@@ -173,8 +174,36 @@ describe('health', function () {
             );
             expect(findings[0].message.de).to.include('Das Dashboard "Tablet" zeigt Entitäten, die es nicht gibt (2)');
             // admin opens the dashboard: the placeholders of common.localLinks
-            expect(findings[0].link).to.equal('%protocol%://%ip%:%port%/tablet-wall');
-            expect(findings[1].link).to.equal('%protocol%://%ip%:%port%/lovelace');
+            expect(findings[0].link).to.equal('%protocol%://%ip%:%port%/tablet-wall/0');
+            expect(findings[1].link).to.equal('%protocol%://%ip%:%port%/lovelace/0');
+        });
+
+        it('links to the first view that shows such an entity, not to the default view', function () {
+            const linkOf = (config: unknown): string | undefined =>
+                dashboardFindings([{ id: 'lovelace', name: 'Home', config }], known)[0].link;
+            const gone = [{ type: 'tile', entity: 'light.gone' }];
+
+            expect(
+                linkOf({
+                    views: [
+                        { title: 'Home', path: 'home', cards: [{ type: 'tile', entity: 'light.known' }] },
+                        { title: 'Sensoren', path: 'sensoren', cards: gone },
+                        { title: 'Later', path: 'later', cards: [{ type: 'tile', entity: 'sensor.gone' }] },
+                    ],
+                }),
+            ).to.equal('%protocol%://%ip%:%port%/lovelace/sensoren');
+            // as the frontend reads the address: decodeURI
+            expect(linkOf({ views: [{ path: 'küche oben', cards: gone }] })).to.equal(
+                '%protocol%://%ip%:%port%/lovelace/k%C3%BCche%20oben',
+            );
+            // a path the address would read differently: the position finds the view
+            expect(linkOf({ views: [{ cards: [] }, { path: 'a/b?c', cards: gone }] })).to.equal(
+                '%protocol%://%ip%:%port%/lovelace/1',
+            );
+            // named outside of every view: the dashboard
+            expect(linkOf({ views: [{ cards: [] }], background: { entity: 'light.gone' } })).to.equal(
+                '%protocol%://%ip%:%port%/lovelace',
+            );
         });
 
         it('keeps the message short when many entities are missing', function () {

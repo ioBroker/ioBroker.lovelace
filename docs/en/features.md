@@ -200,7 +200,7 @@ If a cloud instance is running with login and password of ioBroker.pro, the code
 ## System health of admin
 The adapter reports to the page "System health" of admin what only it knows:
 
-* a dashboard that shows entities which do not exist (the card says "Entity not found"), with the entities and the view they are in
+* a dashboard that shows entities which do not exist (the card says "Entity not found"), with the entities and the view they are in; "Open" shows the first of these views
 * the instance selected for the history does not exist or is disabled
 
 A finding is gone once it is repaired. An entity without a value is no finding: it is shown as "unknown".

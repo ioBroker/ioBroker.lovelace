@@ -208,7 +208,7 @@ Läuft eine Cloud-Instanz mit Login und Passwort von ioBroker.pro, enthält der 
 ## Systemzustand im Admin
 Der Adapter meldet an die Seite „Systemzustand“ des Admin, was nur er weiß:
 
-* ein Dashboard zeigt Entitäten, die es nicht gibt (die Karte meldet „Entität nicht gefunden“), mit den Entitäten und der Ansicht, in der sie stehen
+* ein Dashboard zeigt Entitäten, die es nicht gibt (die Karte meldet „Entität nicht gefunden“), mit den Entitäten und der Ansicht, in der sie stehen; „Öffnen“ zeigt die erste dieser Ansichten
 * die für den Verlauf gewählte Instanz gibt es nicht oder sie ist deaktiviert
 
 Eine Meldung verschwindet, sobald der Fehler behoben ist. Eine Entität ohne Wert ist keine Meldung: sie wird als „unbekannt“ angezeigt.

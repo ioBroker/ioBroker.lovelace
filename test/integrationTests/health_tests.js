@@ -50,7 +50,8 @@ exports.runTests = function (suite) {
             expect(finding.message.en).to.include('light.long_gone (Living room)');
             expect(finding.message.en).to.not.include('turn_on');
             expect(finding.message.de).to.include('light.long_gone');
-            expect(finding.link).to.equal('%protocol%://%ip%:%port%/lovelace');
+            // the view that shows it, here the first one (it has no path, so its position)
+            expect(finding.link).to.equal('%protocol%://%ip%:%port%/lovelace/0');
         });
 
         it('drops the finding once the dashboard is repaired', async () => {

@@ -236,18 +236,41 @@ function viewLabel(view: Record<string, unknown>, index: number): string {
 }
 
 /**
+ * What the address of a view ends with, as the frontend reads it: the `path` of the view, else its position. A
+ * path with a character that means something in an address (`/`, `?`, `#`, ...) would not be found, so the
+ * position stands for it as well.
+ *
+ * @param view the view
+ * @param index its position
+ */
+function viewAddress(view: Record<string, unknown>, index: number): string {
+    const path = view.path;
+    return typeof path === 'string' && path && encodeURI(path) === encodeURIComponent(path)
+        ? encodeURIComponent(path)
+        : String(index);
+}
+
+/** The view an entity is named in */
+export interface ViewOfEntity {
+    /** The name to show, empty for what is not in a view */
+    label: string;
+    /** What the address of the view ends with, empty for what is not in a view */
+    address: string;
+}
+
+/**
  * The entities a dashboard names that do not exist, each with the view it is in first.
  *
  * @param config the stored config of the dashboard
  * @param known the entity_ids the adapter serves
  */
-export function unknownEntitiesOf(config: unknown, known: Set<string>): Map<string, string> {
-    const result = new Map<string, string>();
+export function unknownEntitiesOf(config: unknown, known: Set<string>): Map<string, ViewOfEntity> {
+    const result = new Map<string, ViewOfEntity>();
     const root = (config && typeof config === 'object' && !Array.isArray(config) ? config : {}) as Record<
         string,
         unknown
     >;
-    const add = (node: unknown, where: string): void => {
+    const add = (node: unknown, where: ViewOfEntity): void => {
         const found = new Set<string>();
         collectNamedEntityIds(node, found);
         for (const id of found) {
@@ -259,13 +282,14 @@ export function unknownEntitiesOf(config: unknown, known: Set<string>): Map<stri
     const views = Array.isArray(root.views) ? root.views : [];
     views.forEach((view, index) => {
         if (view && typeof view === 'object') {
-            add(view, viewLabel(view as Record<string, unknown>, index));
+            const object = view as Record<string, unknown>;
+            add(view, { label: viewLabel(object, index), address: viewAddress(object, index) });
         }
     });
     // what is not in a view
     const rest: Record<string, unknown> = { ...root };
     delete rest.views;
-    add(rest, '');
+    add(rest, { label: '', address: '' });
     return result;
 }
 
@@ -286,13 +310,14 @@ export function dashboardFindings(dashboards: HealthDashboard[], known: Set<stri
         const parts: string[] = [];
         let length = 0;
         for (const [id, view] of unknown) {
-            const part = view ? `${id} (${view})` : id;
+            const part = view.label ? `${id} (${view.label})` : id;
             if (parts.length && length + part.length > MAX_LIST_LENGTH) {
                 break;
             }
             parts.push(part);
             length += part.length + 2;
         }
+        const first = [...unknown.values()].find(view => view.address)?.address;
         const left = unknown.size - parts.length;
         const list = parts.join(', ') + (left > 0 ? `, … (+${left})` : '');
         findings.push({
@@ -304,8 +329,9 @@ export function dashboardFindings(dashboards: HealthDashboard[], known: Set<stri
                 subject: dashboard.id,
                 title: TEXTS.unknownEntitiesTitle,
                 message: fill(TEXTS.unknownEntities, { name: dashboard.name, count: unknown.size, list }),
-                // the placeholders of common.localLinks: admin opens the dashboard
-                link: `%protocol%://%ip%:%port%/${encodeURI(dashboard.id)}`,
+                // the placeholders of common.localLinks: admin opens the dashboard, at the first view that shows
+                // such an entity (the one the message names first)
+                link: `%protocol%://%ip%:%port%/${[encodeURI(dashboard.id), first].filter(Boolean).join('/')}`,
             },
         });
     }
