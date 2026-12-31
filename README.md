@@ -86,7 +86,6 @@ After that checkout modified version in `./build` folder. Then.
 <!--
 	PLACEHOLDER for the next version:
 	### **WORK IN PROGRESS**
-    ### for next frontend update, update of auto entities card will be necessary!
 -->
 ### **WORK IN PROGRESS**
 * (Garfonso/Claude) Frontend 20261125.7. Browsers older than Chrome/WebView 67, iOS/Safari 15.4 or Firefox 98 are no longer supported; custom cards that use `ha-formfield`, `ha-list*`, `ha-md-list`, `mwc-list*` or `mwc-formfield` need an update; themes: see [theme migration](docs/en/theme_migration.md#step-2-frontend-update-20261125)
