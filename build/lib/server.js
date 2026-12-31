@@ -925,7 +925,9 @@ class WebServer {
         if (state) {
           await this.onStateChange(entity.context.STATE.getId, state);
         } else {
-          entity.state = "unknown";
+          if (entity.context.type !== "todo") {
+            entity.state = "unknown";
+          }
           entity.last_changed = Date.now() / 1e3;
           entity.last_updated = entity.last_changed;
         }
@@ -1869,6 +1871,23 @@ ${hideScript.join("\n")}
       const roomName = utils.getEnumName(room, this.lang);
       return { ...screen, ...roomName ? { room: roomName } : {} };
     });
+  }
+  /**
+   * Internal: the to-do lists of the frontend for the `list` family of the shared catalog of sendTo commands.
+   * A change is stored before it is answered, and every open browser shows it at once.
+   *
+   * @returns what `src/lib/listApi.ts` needs from the todo module
+   */
+  listContext() {
+    const todo = this._modules.todo;
+    return {
+      lists: () => todo.listLists(),
+      defaultList: import_todo.default.SHOPPING_LIST,
+      items: (list) => todo.getItems(list),
+      add: (list, item) => todo.addItem(list, item, true),
+      update: (list, uid, changes) => todo.updateItem(list, uid, changes, true),
+      remove: (list, uids) => todo.removeItems(list, uids, true)
+    };
   }
   /**
    * Internal: every view of every dashboard with the path a browser navigates to, so a `screen.show` can

@@ -30,6 +30,7 @@ var import_stateUsages = require("./lib/stateUsages");
 var import_visuApp = require("./lib/visuApp");
 var import_agentApi = require("./lib/agentApi");
 var import_screenApi = require("./lib/screenApi");
+var import_listApi = require("./lib/listApi");
 const words = require("../admin/words");
 function formatEntityIds(obj) {
   if (!obj) {
@@ -144,6 +145,18 @@ function startAdapter(options) {
           answer(
             obj.command === "show" ? (0, import_screenApi.screenShow)(obj.message, screenContext) : obj.command === "hide" ? (0, import_screenApi.screenHide)(obj.message, screenContext) : (0, import_screenApi.screenAsk)(obj.message, screenContext)
           );
+        } else if (obj.command === "getLists") {
+          answer((0, import_listApi.listGetLists)(adapter.apiServer.listContext()));
+        } else if (obj.command === "getItems") {
+          answer((0, import_listApi.listGetItems)(obj.message, adapter.apiServer.listContext()));
+        } else if (obj.command === "addItem") {
+          answer((0, import_listApi.listAddItem)(obj.message, adapter.apiServer.listContext()));
+        } else if (obj.command === "updateItem") {
+          answer((0, import_listApi.listUpdateItem)(obj.message, adapter.apiServer.listContext()));
+        } else if (obj.command === "completeItem") {
+          answer((0, import_listApi.listCompleteItem)(obj.message, adapter.apiServer.listContext()));
+        } else if (obj.command === "removeItem") {
+          answer((0, import_listApi.listRemoveItem)(obj.message, adapter.apiServer.listContext()));
         } else if (obj.command === "browse") {
           obj.callback && adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
         } else if (obj.command === "getStateUsages") {

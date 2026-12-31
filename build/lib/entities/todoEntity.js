@@ -18,12 +18,22 @@ var __copyProps = (to, from, except, desc) => {
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var todoEntity_exports = {};
 __export(todoEntity_exports, {
-  TodoEntity: () => TodoEntity
+  TodoEntity: () => TodoEntity,
+  countOpenItems: () => countOpenItems
 });
 module.exports = __toCommonJS(todoEntity_exports);
 var import_baseEntity = require("./baseEntity");
 const entityData = require("../../../lib/dataSingleton");
-const SUPPORTED_FEATURES = 1 | 2 | 4 | 8;
+const SUPPORTED_FEATURES = 1 | 2 | 4 | 8 | 16 | 32 | 64;
+function countOpenItems(items) {
+  if (!Array.isArray(items)) {
+    return 0;
+  }
+  return items.filter((item) => {
+    const stored = item;
+    return !(stored && typeof stored === "object" && (stored.status === "completed" || stored.complete === true));
+  }).length;
+}
 class TodoEntity extends import_baseEntity.BaseEntity {
   /**
    * @param name - friendly name
@@ -50,8 +60,7 @@ class TodoEntity extends import_baseEntity.BaseEntity {
       getParser: (ent, _attr, state) => {
         if (state == null ? void 0 : state.val) {
           try {
-            const items = JSON.parse(state.val);
-            ent.state = String(items.length);
+            ent.state = String(countOpenItems(JSON.parse(state.val)));
           } catch (e) {
             entityData.log.warn(
               `Cannot parse todo items of ${ent.context.id}: ${String(state.val)}, ${String(e)}`
@@ -64,8 +73,7 @@ class TodoEntity extends import_baseEntity.BaseEntity {
       },
       historyParser: (_id, val) => {
         try {
-          const items = JSON.parse(val);
-          return String(items.length);
+          return String(countOpenItems(JSON.parse(val)));
         } catch (e) {
           entityData.log.warn(
             `Cannot parse todo items of ${entity.context.id}: ${String(val)}, ${String(e)}`
@@ -78,6 +86,7 @@ class TodoEntity extends import_baseEntity.BaseEntity {
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  TodoEntity
+  TodoEntity,
+  countOpenItems
 });
 //# sourceMappingURL=todoEntity.js.map
