@@ -55,8 +55,16 @@ function accountOf(code) {
   const parts = /\|cu:(.*)\|cp:(.*)\|https:(?:true|false)\|auth:(?:true|false)/s.exec(line);
   return (parts == null ? void 0 : parts[1]) && parts[2] ? { login: parts[1], password: parts[2] } : void 0;
 }
+const REASON_RANK = {
+  noCloud: 0,
+  noCredentials: 1,
+  otherServer: 1,
+  notRunning: 2,
+  failed: 3,
+  ssl: 3
+};
 async function askCloud(deps) {
-  var _a, _b;
+  var _a, _b, _c, _d;
   const instances = await deps.getInstances("cloud") || [];
   if (!instances.length) {
     return { reason: "noCloud", instance: "" };
@@ -66,13 +74,22 @@ async function askCloud(deps) {
     return Number(!!((_a2 = b == null ? void 0 : b.common) == null ? void 0 : _a2.enabled)) - Number(!!((_b2 = a == null ? void 0 : a.common) == null ? void 0 : _b2.enabled));
   });
   let failure;
-  const note = (reason, instance) => {
-    if (!failure || failure.reason === "notRunning" && reason !== "notRunning") {
-      failure = { reason, instance };
+  const note = (reason, instance, server) => {
+    if (!failure || REASON_RANK[reason] > REASON_RANK[failure.reason]) {
+      failure = { reason, instance, server };
     }
   };
   for (const instance of instances) {
     const id = String(instance._id).replace("system.adapter.", "");
+    if (((_a = instance.native) == null ? void 0 : _a.useCredentials) === false) {
+      note("noCredentials", id);
+      continue;
+    }
+    const server = typeof ((_b = instance.native) == null ? void 0 : _b.server) === "string" ? instance.native.server : "";
+    if (server && server !== "iobroker.pro") {
+      note("otherServer", id, server);
+      continue;
+    }
     if (!await deps.isAlive(id)) {
       note("notRunning", id);
       continue;
@@ -80,13 +97,13 @@ async function askCloud(deps) {
     try {
       const answer = await deps.sendTo(id, "qrCode", {
         instance: deps.namespace,
-        credentialType: (_a = instance.native) == null ? void 0 : _a.credentialType,
-        credentialId: (_b = instance.native) == null ? void 0 : _b.credentialId
+        credentialType: (_c = instance.native) == null ? void 0 : _c.credentialType,
+        credentialId: (_d = instance.native) == null ? void 0 : _d.credentialId
       });
       if (typeof answer === "string" && answer) {
         const account = accountOf(answer);
         if (account) {
-          return { account: { ...account, source: id }, instance: id };
+          return { account: { ...account, source: id } };
         }
         note("noCredentials", id);
         continue;
@@ -102,7 +119,8 @@ async function askCloud(deps) {
   return failure || { reason: "failed", instance: "" };
 }
 async function buildVisuAppPayload(deps) {
-  const [addresses, { account, reason, instance }] = await Promise.all([getAddresses(deps), askCloud(deps)]);
+  const [addresses, answer] = await Promise.all([getAddresses(deps), askCloud(deps)]);
+  const account = "account" in answer ? answer.account : void 0;
   const text = `iotConfig|port:${deps.config.port}|ips:${addresses.join(",")}|cu:${(account == null ? void 0 : account.login) || ""}|cp:${(account == null ? void 0 : account.password) || ""}|https:${!!deps.config.secure}|auth:${!!deps.config.auth}`;
   const encoding = /[\u0100-\uffff]/.test(text) ? "utf8" : "latin1";
   return {
@@ -110,8 +128,7 @@ async function buildVisuAppPayload(deps) {
     addresses,
     source: (account == null ? void 0 : account.source) || "",
     login: (account == null ? void 0 : account.login) || "",
-    reason: account ? void 0 : reason,
-    instance
+    ..."account" in answer ? { instance: answer.account.source } : { reason: answer.reason, instance: answer.instance, server: answer.server }
   };
 }
 const TEXTS = {
@@ -180,6 +197,19 @@ const TEXTS = {
     uk: "\u0423 \u043A\u043E\u0434\u0456 \u043D\u0435\u043C\u0430\u0454 \u043E\u0431\u043B\u0456\u043A\u043E\u0432\u043E\u0433\u043E \u0437\u0430\u043F\u0438\u0441\u0443 ioBroker.pro: %instance \u043F\u0440\u0430\u0446\u044E\u0454 \u0431\u0435\u0437 \u043B\u043E\u0433\u0456\u043D\u0430 \u0442\u0430 \u043F\u0430\u0440\u043E\u043B\u044F (APP-KEY), \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043A\u0443 \u043F\u043E\u0442\u0440\u0456\u0431\u043D\u0456 \u043E\u0431\u0438\u0434\u0432\u0430.",
     "zh-cn": "\u4E8C\u7EF4\u7801\u4E2D\u6CA1\u6709 ioBroker.pro \u8D26\u6237\uFF1A%instance \u672A\u4F7F\u7528\u767B\u5F55\u540D\u548C\u5BC6\u7801\uFF08APP-KEY\uFF09\uFF0C\u800C\u5E94\u7528\u4E24\u8005\u90FD\u9700\u8981\u3002"
   },
+  otherServer: {
+    en: "No ioBroker.pro account in the code: %instance uses another server (%server), the app signs in only at iobroker.pro.",
+    de: "Kein ioBroker.pro-Konto im Code: %instance nutzt einen anderen Server (%server), die App meldet sich nur bei iobroker.pro an.",
+    ru: "\u0412 \u043A\u043E\u0434\u0435 \u043D\u0435\u0442 \u0443\u0447\u0451\u0442\u043D\u043E\u0439 \u0437\u0430\u043F\u0438\u0441\u0438 ioBroker.pro: %instance \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u0434\u0440\u0443\u0433\u043E\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 (%server), \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0432\u0445\u043E\u0434\u0438\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0430 iobroker.pro.",
+    pt: "Sem conta ioBroker.pro no c\xF3digo: %instance usa outro servidor (%server), a aplica\xE7\xE3o s\xF3 inicia sess\xE3o em iobroker.pro.",
+    nl: "Geen ioBroker.pro-account in de code: %instance gebruikt een andere server (%server), de app meldt zich alleen bij iobroker.pro aan.",
+    fr: "Pas de compte ioBroker.pro dans le code : %instance utilise un autre serveur (%server), l'application ne se connecte qu'\xE0 iobroker.pro.",
+    it: "Nessun account ioBroker.pro nel codice: %instance usa un altro server (%server), l'app accede solo a iobroker.pro.",
+    es: "Sin cuenta de ioBroker.pro en el c\xF3digo: %instance usa otro servidor (%server), la aplicaci\xF3n solo inicia sesi\xF3n en iobroker.pro.",
+    pl: "Brak konta ioBroker.pro w kodzie: %instance u\u017Cywa innego serwera (%server), aplikacja loguje si\u0119 tylko w iobroker.pro.",
+    uk: "\u0423 \u043A\u043E\u0434\u0456 \u043D\u0435\u043C\u0430\u0454 \u043E\u0431\u043B\u0456\u043A\u043E\u0432\u043E\u0433\u043E \u0437\u0430\u043F\u0438\u0441\u0443 ioBroker.pro: %instance \u0432\u0438\u043A\u043E\u0440\u0438\u0441\u0442\u043E\u0432\u0443\u0454 \u0456\u043D\u0448\u0438\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 (%server), \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043E\u043A \u0432\u0445\u043E\u0434\u0438\u0442\u044C \u043B\u0438\u0448\u0435 \u043D\u0430 iobroker.pro.",
+    "zh-cn": "\u4E8C\u7EF4\u7801\u4E2D\u6CA1\u6709 ioBroker.pro \u8D26\u6237\uFF1A%instance \u4F7F\u7528\u5176\u4ED6\u670D\u52A1\u5668\uFF08%server\uFF09\uFF0C\u800C\u5E94\u7528\u53EA\u5728 iobroker.pro \u767B\u5F55\u3002"
+  },
   ssl: {
     en: "No ioBroker.pro account in the code: with authentication and https together %instance does not hand it out.",
     de: "Kein ioBroker.pro-Konto im Code: Mit Authentifizierung und https zusammen gibt %instance es nicht heraus.",
@@ -220,7 +250,7 @@ function describeVisuApp(result, config, lang) {
   );
   return [
     text("address", { urls: urls.join(", ") || "-" }),
-    result.reason ? text(result.reason, { instance: result.instance || "cloud" }) : text("account", { login: result.login, instance: result.source })
+    result.reason ? text(result.reason, { instance: result.instance || "cloud", server: result.server || "" }) : text("account", { login: result.login, instance: result.source })
   ].join("\n");
 }
 // Annotate the CommonJS export names for ESM import in node:

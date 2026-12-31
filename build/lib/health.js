@@ -165,6 +165,10 @@ function viewLabel(view, index) {
   }
   return `#${index + 1}`;
 }
+function viewAddress(view, index) {
+  const path = view.path;
+  return typeof path === "string" && path && encodeURI(path) === encodeURIComponent(path) ? encodeURIComponent(path) : String(index);
+}
 function unknownEntitiesOf(config, known) {
   const result = /* @__PURE__ */ new Map();
   const root = config && typeof config === "object" && !Array.isArray(config) ? config : {};
@@ -180,15 +184,17 @@ function unknownEntitiesOf(config, known) {
   const views = Array.isArray(root.views) ? root.views : [];
   views.forEach((view, index) => {
     if (view && typeof view === "object") {
-      add(view, viewLabel(view, index));
+      const object = view;
+      add(view, { label: viewLabel(object, index), address: viewAddress(object, index) });
     }
   });
   const rest = { ...root };
   delete rest.views;
-  add(rest, "");
+  add(rest, { label: "", address: "" });
   return result;
 }
 function dashboardFindings(dashboards, known) {
+  var _a;
   const findings = [];
   for (const dashboard of dashboards) {
     const unknown = unknownEntitiesOf(dashboard == null ? void 0 : dashboard.config, known);
@@ -198,13 +204,14 @@ function dashboardFindings(dashboards, known) {
     const parts = [];
     let length = 0;
     for (const [id, view] of unknown) {
-      const part = view ? `${id} (${view})` : id;
+      const part = view.label ? `${id} (${view.label})` : id;
       if (parts.length && length + part.length > MAX_LIST_LENGTH) {
         break;
       }
       parts.push(part);
       length += part.length + 2;
     }
+    const first = (_a = [...unknown.values()].find((view) => view.address)) == null ? void 0 : _a.address;
     const left = unknown.size - parts.length;
     const list = parts.join(", ") + (left > 0 ? `, \u2026 (+${left})` : "");
     findings.push({
@@ -216,8 +223,9 @@ function dashboardFindings(dashboards, known) {
         subject: dashboard.id,
         title: TEXTS.unknownEntitiesTitle,
         message: fill(TEXTS.unknownEntities, { name: dashboard.name, count: unknown.size, list }),
-        // the placeholders of common.localLinks: admin opens the dashboard
-        link: `%protocol%://%ip%:%port%/${encodeURI(dashboard.id)}`
+        // the placeholders of common.localLinks: admin opens the dashboard, at the first view that shows
+        // such an entity (the one the message names first)
+        link: `%protocol%://%ip%:%port%/${[encodeURI(dashboard.id), first].filter(Boolean).join("/")}`
       }
     });
   }
