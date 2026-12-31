@@ -136,7 +136,7 @@ After that checkout modified version in `./build` folder. Then.
 
 The full license text is in [LICENSE](LICENSE).
 
-Copyright (c) 2019-2026, bluefox <dogafox@gmail.com>
+Copyright (c) 2019-2027, bluefox <dogafox@gmail.com>
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
