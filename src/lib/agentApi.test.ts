@@ -77,10 +77,22 @@ describe('lib/agentApi', function () {
             expect(answer.help).to.include('setDashboardConfig');
             expect(answer.commands).to.deep.equal(AGENT_COMMANDS);
             const write = answer.commands.filter(c => c.write).map(c => c.command);
-            expect(write).to.have.members(['setDashboardConfig', 'show', 'hide', 'ask', 'send']);
+            expect(write).to.have.members([
+                'setDashboardConfig',
+                'show',
+                'hide',
+                'ask',
+                'addItem',
+                'updateItem',
+                'completeItem',
+                'removeItem',
+                'send',
+            ]);
             // a command of the shared catalog carries its `<family>.<command>`, which is how a client
             // finds every adapter of a kind
             expect(answer.commands.find(c => c.command === 'show')?.standard).to.equal('screen.show');
+            expect(answer.commands.find(c => c.command === 'addItem')?.standard).to.equal('list.addItem');
+            expect(answer.help).to.include('addItem {list?, text');
         });
 
         it('answers an unknown command instead of leaving the caller waiting', function () {

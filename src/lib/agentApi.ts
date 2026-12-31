@@ -110,6 +110,12 @@ export const AGENT_COMMANDS: AgentCommand[] = [
     { command: 'show', write: true, standard: 'screen.show' },
     { command: 'hide', write: true, standard: 'screen.hide' },
     { command: 'ask', write: true, standard: 'screen.ask' },
+    { command: 'getLists', write: false, standard: 'list.getLists' },
+    { command: 'getItems', write: false, standard: 'list.getItems' },
+    { command: 'addItem', write: true, standard: 'list.addItem' },
+    { command: 'updateItem', write: true, standard: 'list.updateItem' },
+    { command: 'completeItem', write: true, standard: 'list.completeItem' },
+    { command: 'removeItem', write: true, standard: 'list.removeItem' },
     { command: 'send', write: true },
 ];
 
@@ -176,6 +182,26 @@ a question can be asked on it. A browser is a screen only while it is open.
   question is asked on one browser - with several open ones name it in screen, otherwise the answer is
   AMBIGUOUS with their names.
 
+The to-do lists of the UI are shopping and to-do lists (family ${'`list`'} of the catalog). The shopping list
+(${'`todo.shoppinglist`'}) is always there and is the one meant without ${'`list`'}; ${'`list`'} takes the id or the name
+of a list. A change shows in every open browser at once.
+- getLists {} (list.getLists): {lists: [{id, name, open, default?}]}. open counts the items that are not done.
+- getItems {list?, done?} (list.getItems): {list: {id, name}, items: [{id, text, done, due?, allDay?,
+  description?}], open, done}. due in ms since 1970, allDay for a day without a time. done: true or false answers
+  only those items.
+- addItem {list?, text, due?, description?} (changes the list, list.addItem): {ok: true, list, item}. One item
+  per call. A text that is on the list and not done is not added twice: the answer then carries existed: true.
+  due: ms since 1970 or ISO 8601 text, YYYY-MM-DD for a day.
+- updateItem {list?, id, text?, due?, description?, done?} (changes the list, list.updateItem): changes the item
+  with this id (from getItems). text is the new text. due: null removes the due date, done: false puts a done
+  item back on the list.
+- completeItem {list?, id | text} (changes the list, list.completeItem): ticks the item off; it stays on the
+  list as done. text names the item without case, and a part of it is enough when only one item fits.
+- removeItem {list?, id | text} (deletes, list.removeItem): takes the item off the list for good. {list?, done:
+  true} takes off every item that is done.
+  Errors of these commands: NOT_FOUND (no such list or item, with candidates), AMBIGUOUS (several items fit, with
+  candidates), BAD_REQUEST.
+
 Writing a card:
 - The cards are the ones of the Home Assistant Lovelace UI (type: entities, tile, thermostat, light, gauge,
   history-graph, picture-elements, grid, vertical-stack, ...), written as JSON here, as YAML in the UI.
@@ -189,6 +215,8 @@ How to talk to the user:
   request, and for setDashboardConfig show what the dashboard will look like (views and cards) first. The
   configuration that was stored before is gone - read it with getDashboardConfig and keep it, so a change can be
   taken back.
+- "I bought the milk" is completeItem, not removeItem: removeItem deletes, so only when the user asks to
+  delete or to tidy up the list. Say which list an item went to when there are several.
 - A device that is missing in getEntities is usually not detected by the type-detector or not enabled for this
   instance: that is a question for the settings of the instance, not for a card.`;
 

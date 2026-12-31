@@ -77,6 +77,7 @@ import {
 import { panelsForUser, requiresAdmin } from './adminCommands';
 import { FORGOT_PASSWORD_PATH, forgotPasswordPage } from './forgotPassword';
 import { collectHealth, type HealthFinding } from './health';
+import type { ListContext } from './listApi';
 import { OwnWrites } from './ownWrites';
 import MediaSourceModule from './modules/mediaSource';
 import SearchModule from './modules/search';
@@ -2280,6 +2281,24 @@ class WebServer {
             const roomName = utils.getEnumName(room, this.lang);
             return { ...screen, ...(roomName ? { room: roomName } : {}) };
         });
+    }
+
+    /**
+     * Internal: the to-do lists of the frontend for the `list` family of the shared catalog of sendTo commands.
+     * A change is stored before it is answered, and every open browser shows it at once.
+     *
+     * @returns what `src/lib/listApi.ts` needs from the todo module
+     */
+    listContext(): ListContext {
+        const todo = this._modules.todo;
+        return {
+            lists: () => todo.listLists(),
+            defaultList: TodoModule.SHOPPING_LIST,
+            items: list => todo.getItems(list),
+            add: (list, item) => todo.addItem(list, item, true),
+            update: (list, uid, changes) => todo.updateItem(list, uid, changes, true),
+            remove: (list, uids) => todo.removeItems(list, uids, true),
+        };
     }
 
     /**

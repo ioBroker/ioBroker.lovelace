@@ -113,6 +113,12 @@ exports.runTests = function (suite) {
                 show: 'screen.show',
                 hide: 'screen.hide',
                 ask: 'screen.ask',
+                getLists: 'list.getLists',
+                getItems: 'list.getItems',
+                addItem: 'list.addItem',
+                updateItem: 'list.updateItem',
+                completeItem: 'list.completeItem',
+                removeItem: 'list.removeItem',
             });
         });
 

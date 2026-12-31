@@ -20,6 +20,14 @@ import {
     type AgentContext,
 } from './lib/agentApi';
 import { agentGetScreens, screenAsk, screenHide, screenShow, type ScreenContext } from './lib/screenApi';
+import {
+    listAddItem,
+    listCompleteItem,
+    listGetItems,
+    listGetLists,
+    listRemoveItem,
+    listUpdateItem,
+} from './lib/listApi';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const words = require('../admin/words');
 
@@ -233,6 +241,20 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                               ? screenHide(obj.message, screenContext)
                               : screenAsk(obj.message, screenContext),
                     );
+                } else if (obj.command === 'getLists') {
+                    // The `list` family of the shared catalog: the to-do lists of the frontend, the
+                    // shopping list first of all ("put milk on the shopping list").
+                    answer(listGetLists(adapter.apiServer.listContext()));
+                } else if (obj.command === 'getItems') {
+                    answer(listGetItems(obj.message, adapter.apiServer.listContext()));
+                } else if (obj.command === 'addItem') {
+                    answer(listAddItem(obj.message, adapter.apiServer.listContext()));
+                } else if (obj.command === 'updateItem') {
+                    answer(listUpdateItem(obj.message, adapter.apiServer.listContext()));
+                } else if (obj.command === 'completeItem') {
+                    answer(listCompleteItem(obj.message, adapter.apiServer.listContext()));
+                } else if (obj.command === 'removeItem') {
+                    answer(listRemoveItem(obj.message, adapter.apiServer.listContext()));
                 } else if (obj.command === 'browse') {
                     obj.callback &&
                         adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);

@@ -153,6 +153,31 @@ These are the commands `screen.getScreens`, `screen.show`, `screen.hide` and `sc
 sendTo commands, so ioBroker.assistant can do "show the front door camera on the kitchen tablet" with this adapter
 without knowing it. A browser is a screen only while it is open.
 
+### Shopping and to-do lists
+The to-do lists of the UI can be read and filled with commands, so "put milk on the shopping list" works by voice:
+
+| Command | What it does |
+| --- | --- |
+| `getLists {}` | the lists: `{lists: [{id, name, open, default?}]}`. The shopping list (`todo.shoppinglist`) is always there |
+| `getItems {list?, done?}` | the items of a list: `{items: [{id, text, done, due?, description?}], open, done}` |
+| `addItem {list?, text, due?, description?}` | puts an item on a list. A text that is on the list and not done is not added twice |
+| `updateItem {list?, id, text?, due?, description?, done?}` | changes the item with this `id` |
+| `completeItem {list?, id \| text}` | ticks an item off; it stays on the list as done |
+| `removeItem {list?, id \| text}` | takes an item off the list; `{done: true}` every item that is done |
+
+Without `list` the shopping list is meant; `list` takes the entity_id or the name of a list (the shopping list also
+answers to "Einkaufsliste" and its name in the other languages of ioBroker). A change shows in every open browser at
+once and is stored in the state of the list (`lovelace.0.control.shopping_list` for the shopping list) before the
+command answers. More lists are states with the entity type `todo` in the custom settings of the object.
+
+```js
+sendTo('lovelace.0', 'addItem', {text: 'Milk'}, answer => console.log(answer.item.id));
+sendTo('lovelace.0', 'completeItem', {text: 'milk'});
+```
+
+These are the commands `list.getLists`, `list.getItems`, `list.addItem`, `list.updateItem`, `list.completeItem` and
+`list.removeItem` of the shared catalog of sendTo commands.
+
 ## Login and users
 With the setting "Authentication" the dashboard asks for a login. The users and their passwords are the users of ioBroker (admin → Users); the adapter has none of its own.
 

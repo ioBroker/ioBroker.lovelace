@@ -108,6 +108,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) Reports to the system health of admin: dashboards that show entities which do not exist, a history instance that is missing or disabled
 * (Garfonso/Claude) `setDashboardConfig` no longer takes the name of a service or of a file for an unknown entity
 * (Garfonso/Claude) After two quick saves of a dashboard the adapter no longer hands out the older configuration for a moment
+* (Garfonso/Claude) An assistant or a script can read and fill the shopping list and the other to-do lists (commands `list.*` of the shared sendTo catalog): [docs](docs/en/features.md#shopping-and-to-do-lists)
 * (Garfonso/Claude) To-do lists: an item can have a due date and a description, and the state of a list counts the open items only
 
 ### 7.7.0 (2026-12-29)

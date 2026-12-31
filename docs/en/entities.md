@@ -293,6 +293,7 @@ The shopping list writes its values into the `lovelace.X.control.shopping_list` 
 ]
 ```
 You can also add your own todo or shopping lists by creating manual entities with type `todo`.
+A script or an assistant fills a list with [commands](features.md#shopping-and-to-do-lists) (`addItem`, `completeItem`, …), or writes the whole list into the state without `ack`; an item may carry `due` and `description`.
 
 ### Map / presence
 The map shows objects like this one:

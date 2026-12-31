@@ -159,6 +159,33 @@ Das sind die Kommandos `screen.getScreens`, `screen.show`, `screen.hide` und `sc
 Katalog der sendTo-Kommandos. ioBroker.assistant kann damit "zeig die Haustürkamera auf dem Küchen-Tablet" mit
 diesem Adapter, ohne ihn zu kennen. Ein Browser ist nur ein Bildschirm, solange er offen ist.
 
+### Einkaufs- und To-do-Listen
+Die To-do-Listen der Oberfläche lassen sich mit Kommandos lesen und füllen. Damit klappt "setz Milch auf die
+Einkaufsliste" auch per Sprache:
+
+| Kommando | Was es tut |
+| --- | --- |
+| `getLists {}` | die Listen: `{lists: [{id, name, open, default?}]}`. Die Einkaufsliste (`todo.shoppinglist`) gibt es immer |
+| `getItems {list?, done?}` | die Einträge einer Liste: `{items: [{id, text, done, due?, description?}], open, done}` |
+| `addItem {list?, text, due?, description?}` | setzt einen Eintrag auf eine Liste. Ein Text, der schon offen auf der Liste steht, kommt nicht doppelt drauf |
+| `updateItem {list?, id, text?, due?, description?, done?}` | ändert den Eintrag mit dieser `id` |
+| `completeItem {list?, id \| text}` | hakt einen Eintrag ab; er bleibt als erledigt auf der Liste |
+| `removeItem {list?, id \| text}` | nimmt einen Eintrag von der Liste; `{done: true}` alle erledigten |
+
+Ohne `list` ist die Einkaufsliste gemeint; `list` nimmt die entity_id oder den Namen einer Liste (die Einkaufsliste
+hört auch auf "Einkaufsliste" und ihren Namen in den anderen Sprachen von ioBroker). Eine Änderung erscheint sofort
+in jedem offenen Browser und steht im State der Liste (`lovelace.0.control.shopping_list` für die Einkaufsliste),
+bevor das Kommando antwortet. Weitere Listen sind States mit dem Entity-Typ `todo` in den Custom-Einstellungen des
+Objekts.
+
+```js
+sendTo('lovelace.0', 'addItem', {text: 'Milch'}, answer => console.log(answer.item.id));
+sendTo('lovelace.0', 'completeItem', {text: 'milch'});
+```
+
+Das sind die Kommandos `list.getLists`, `list.getItems`, `list.addItem`, `list.updateItem`, `list.completeItem` und
+`list.removeItem` aus dem gemeinsamen Katalog der sendTo-Kommandos.
+
 ## Anmeldung und Benutzer
 Mit der Einstellung „Authentifizierung“ fragt das Dashboard nach einer Anmeldung. Benutzer und Passwörter sind die Benutzer von ioBroker (Admin → Benutzer); der Adapter hat keine eigenen.
 

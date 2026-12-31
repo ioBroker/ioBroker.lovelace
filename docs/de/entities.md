@@ -293,6 +293,7 @@ Die Einkaufsliste schreibt ihre Werte in den State `lovelace.X.control.shopping_
 ]
 ```
 Eigene Todo- oder Einkaufslisten können auch über manuelle Entitäten vom Typ `todo` angelegt werden.
+Ein Skript oder ein Assistent füllt eine Liste mit [Kommandos](features.md#einkaufs--und-to-do-listen) (`addItem`, `completeItem`, …) oder schreibt die ganze Liste ohne `ack` in den State; ein Eintrag kann `due` und `description` tragen.
 
 ### Karte / Anwesenheit
 Die Karte zeigt Objekte wie dieses:
