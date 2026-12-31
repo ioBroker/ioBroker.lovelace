@@ -241,6 +241,21 @@ describe('modules/iobroker', function () {
         expect(admin.sent[0].success).to.equal(true);
     });
 
+    it('does not pass on the request for the QR code of the app, which can carry a password', async function () {
+        const { mod, calls } = makeModule();
+        const admin = makeWs('admin');
+        await mod.processMessage(admin.ws, {
+            id: 13,
+            type: 'iobroker/send_to',
+            instance: 'cloud.0',
+            command: 'qrCode',
+            message: { instance: 'lovelace.0' },
+        });
+        expect(admin.sent[0].success).to.equal(false);
+        expect(admin.sent[0].error.code).to.equal('unauthorized');
+        expect(calls.filter(c => c.fn === 'sendTo')).to.have.length(0);
+    });
+
     it('reads the history of a state from the configured history instance', async function () {
         const { mod, calls } = makeModule();
         const { ws, sent } = makeWs();

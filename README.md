@@ -110,6 +110,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) After two quick saves of a dashboard the adapter no longer hands out the older configuration for a moment
 * (Garfonso/Claude) An assistant or a script can read and fill the shopping list and the other to-do lists (commands `list.*` of the shared sendTo catalog): [docs](docs/en/features.md#shopping-and-to-do-lists)
 * (Garfonso/Claude) To-do lists: an item can have a due date and a description, and the state of a list counts the open items only
+* (Garfonso/Claude) A card can no longer ask an instance for the QR code of the app (`iobroker/send_to`): a cloud instance answers it with its ioBroker.pro password
 
 ### 7.7.0 (2026-12-29)
 * (@GermanBluefox) New device type `presence` (role `sensor.presence`): a `binary_sensor` with `device_class: occupancy`

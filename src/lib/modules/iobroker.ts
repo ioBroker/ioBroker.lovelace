@@ -248,14 +248,16 @@ class IoBrokerModule {
                 if (!(await this._may(user, 'sendto'))) {
                     throw new IobError('unauthorized', `${user} may not send messages to instances`);
                 }
-                return await this.adapter.sendToAsync(
-                    instance,
-                    typeof m.command === 'string' ? m.command : 'send',
-                    m.message ?? null,
-                    {
-                        timeout: Math.min(Math.max(Number(m.timeout) || 20000, 1000), 120000),
-                    },
-                );
+                const command = typeof m.command === 'string' ? m.command : 'send';
+                // `qrCode` is answered with the code of the ioBroker Visu app: a cloud instance puts its
+                // ioBroker.pro account with the password into it, for whoever asks. That is for the settings
+                // in admin, not for a card.
+                if (command === 'qrCode') {
+                    throw new IobError('unauthorized', 'the QR code of the app is only shown in the settings');
+                }
+                return await this.adapter.sendToAsync(instance, command, m.message ?? null, {
+                    timeout: Math.min(Math.max(Number(m.timeout) || 20000, 1000), 120000),
+                });
             }
 
             case 'iobroker/get_history': {
