@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { buildVisuAppPayload, getAddresses, type VisuAppDeps } from './visuApp';
+import { buildVisuAppPayload, describeVisuApp, getAddresses, type VisuAppDeps } from './visuApp';
 
 const hostObject = {
     native: {
@@ -16,6 +16,22 @@ const hostObject = {
     },
 };
 
+/**
+ * The line a cloud instance builds, encoded as cloud does it (btoa: one byte per character). Its port and
+ * addresses are those cloud found, not the ones this adapter writes.
+ *
+ * @param login ioBroker.pro login
+ * @param password ioBroker.pro password
+ */
+function cloudLine(login: string, password: string): string {
+    return Buffer.from(
+        `iotConfig|port:8091|ips:172.17.0.1/255.255.0.0|cu:${login}|cp:${password}|https:false|auth:false`,
+        'latin1',
+    ).toString('base64');
+}
+
+const CLOUD = [{ _id: 'system.adapter.cloud.0', common: { enabled: true }, native: {} }];
+
 function makeDeps(over: Partial<VisuAppDeps> = {}): { deps: VisuAppDeps; sent: any[] } {
     const sent: any[] = [];
     const deps: VisuAppDeps = {
@@ -27,7 +43,7 @@ function makeDeps(over: Partial<VisuAppDeps> = {}): { deps: VisuAppDeps; sent: a
         isAlive: () => Promise.resolve(true),
         sendTo: (instance, command, message) => {
             sent.push({ instance, command, message });
-            return Promise.resolve('PAYLOAD-OF-CLOUD');
+            return Promise.resolve(cloudLine('me@example.com', 'secret'));
         },
         log: { debug: () => {} },
         ...over,
@@ -59,7 +75,31 @@ describe('visuApp (QR code of the ioBroker Visu app)', function () {
         expect(sent).to.have.lengthOf(0);
     });
 
-    it('lets a running cloud instance build the line for this instance, so its account is in it', async function () {
+    it('puts the addresses of the home network first and leaves out those of containers', async function () {
+        const interfaces = {
+            docker0: [{ family: 'IPv4', internal: false, address: '172.17.0.1', netmask: '255.255.0.0' }],
+            'br-1a2b': [{ family: 'IPv4', internal: false, address: '172.18.0.1', netmask: '255.255.0.0' }],
+            tun0: [{ family: 'IPv4', internal: false, address: '100.64.0.2', netmask: '255.255.255.255' }],
+            usb0: [{ family: 'IPv4', internal: false, address: '169.254.7.7', netmask: '255.255.0.0' }],
+            eth0: [{ family: 'IPv4', internal: false, address: '192.168.1.10', netmask: '255.255.255.0' }],
+        };
+        const { deps } = makeDeps({
+            getObject: () => Promise.resolve({ native: { hardware: { networkInterfaces: interfaces } } }),
+        });
+        expect(await getAddresses(deps)).to.deep.equal(['192.168.1.10/255.255.255.0', '100.64.0.2/255.255.255.255']);
+    });
+
+    it('keeps the addresses of containers when the host has no other', async function () {
+        const interfaces = {
+            docker0: [{ family: 'IPv4', internal: false, address: '172.17.0.1', netmask: '255.255.0.0' }],
+        };
+        const { deps } = makeDeps({
+            getObject: () => Promise.resolve({ native: { hardware: { networkInterfaces: interfaces } } }),
+        });
+        expect(await getAddresses(deps)).to.deep.equal(['172.17.0.1/255.255.0.0']);
+    });
+
+    it('takes the account from the line of a running cloud instance, the rest from this instance', async function () {
         const { deps, sent } = makeDeps({
             getInstances: (adapter: string) =>
                 Promise.resolve(
@@ -78,7 +118,12 @@ describe('visuApp (QR code of the ioBroker Visu app)', function () {
         });
         const result = await buildVisuAppPayload(deps);
 
-        expect(result).to.deep.equal({ payload: 'PAYLOAD-OF-CLOUD', source: 'cloud.0' });
+        expect(decode(result.payload)).to.equal(
+            'iotConfig|port:8091|ips:192.168.1.10/255.255.255.0,10.0.0.5/255.255.0.0' +
+                '|cu:me@example.com|cp:secret|https:false|auth:false',
+        );
+        expect(result).to.include({ source: 'cloud.0', login: 'me@example.com', instance: 'cloud.0' });
+        expect(result.reason).to.equal(undefined);
         expect(sent).to.deep.equal([
             {
                 instance: 'cloud.0',
@@ -88,32 +133,123 @@ describe('visuApp (QR code of the ioBroker Visu app)', function () {
         ]);
     });
 
-    it('falls back to the line without an account when the cloud instance refuses or fails', async function () {
-        for (const sendTo of [
-            () => Promise.resolve({ error: 'error_ssl' }),
-            () => Promise.reject(new Error('timeout')),
-        ]) {
-            const { deps } = makeDeps({
-                getInstances: () =>
-                    Promise.resolve([{ _id: 'system.adapter.cloud.0', common: { enabled: true }, native: {} }]),
-                sendTo,
-            });
+    it('writes a password with an umlaut with the bytes cloud writes', async function () {
+        const { deps } = makeDeps({
+            getInstances: () => Promise.resolve(CLOUD),
+            sendTo: () => Promise.resolve(cloudLine('me@example.com', 'pässword|x')),
+        });
+        const result = await buildVisuAppPayload(deps);
+        expect(Buffer.from(result.payload, 'base64').toString('latin1')).to.contain('|cp:pässword|x|https:false|');
+    });
+
+    it('says why there is no account, and builds the line without one', async function () {
+        const cases: [Partial<VisuAppDeps>, string, string][] = [
+            [{ getInstances: () => Promise.resolve([]) }, 'noCloud', ''],
+            [{ isAlive: () => Promise.resolve(false) }, 'notRunning', 'cloud.0'],
+            // a cloud instance that works with its APP-KEY answers with a line without a password
+            [{ sendTo: () => Promise.resolve(cloudLine('email.com', '')) }, 'noCredentials', 'cloud.0'],
+            [{ sendTo: () => Promise.resolve({ error: 'error_credentials' }) }, 'noCredentials', 'cloud.0'],
+            [{ sendTo: () => Promise.resolve({ error: 'error_ssl' }) }, 'ssl', 'cloud.0'],
+            [{ sendTo: () => Promise.resolve({ error: 'error_no_web' }) }, 'failed', 'cloud.0'],
+            [{ sendTo: () => Promise.reject(new Error('timeout')) }, 'failed', 'cloud.0'],
+        ];
+        for (const [over, reason, instance] of cases) {
+            const { deps } = makeDeps({ getInstances: () => Promise.resolve(CLOUD), ...over });
             const result = await buildVisuAppPayload(deps);
-            expect(result.source).to.equal('');
-            expect(decode(result.payload)).to.match(
+            expect(result, reason).to.include({ source: '', login: '', reason, instance });
+            expect(decode(result.payload), reason).to.match(
                 /^iotConfig\|port:8091\|ips:.*\|cu:\|cp:\|https:false\|auth:false$/,
             );
         }
     });
 
-    it('does not ask a cloud instance that is not running', async function () {
+    it('does not ask a cloud instance that is not running, and prefers what a running one says', async function () {
         const { deps, sent } = makeDeps({
             getInstances: () =>
-                Promise.resolve([{ _id: 'system.adapter.cloud.0', common: { enabled: true }, native: {} }]),
-            isAlive: () => Promise.resolve(false),
+                Promise.resolve([
+                    { _id: 'system.adapter.cloud.0', common: { enabled: true }, native: {} },
+                    { _id: 'system.adapter.cloud.1', common: { enabled: true }, native: {} },
+                ]),
+            isAlive: (instance: string) => Promise.resolve(instance === 'cloud.1'),
+            sendTo: (instance, command, message) => {
+                sent.push({ instance, command, message });
+                return Promise.resolve(cloudLine('', ''));
+            },
         });
         const result = await buildVisuAppPayload(deps);
-        expect(sent).to.have.lengthOf(0);
-        expect(result.source).to.equal('');
+        expect(sent.map(m => m.instance)).to.deep.equal(['cloud.1']);
+        expect(result).to.include({ reason: 'noCredentials', instance: 'cloud.1' });
+    });
+
+    describe('describeVisuApp', function () {
+        const addresses = ['192.168.1.10/255.255.255.0', '10.0.0.5'];
+
+        it('names the addresses in their order and the account with its instance, not the password', async function () {
+            const { deps } = makeDeps({ getInstances: () => Promise.resolve(CLOUD) });
+            const result = await buildVisuAppPayload(deps);
+            const text = describeVisuApp(result, deps.config, 'en');
+            expect(text).to.equal(
+                'Address in the code: http://192.168.1.10:8091, http://10.0.0.5:8091\n' +
+                    'ioBroker.pro account in the code: me@example.com (from cloud.0)',
+            );
+            expect(text).to.not.contain('secret');
+        });
+
+        it('says in the language of the system why there is no account', function () {
+            const none = { addresses, source: '', login: '' };
+            expect(
+                describeVisuApp(
+                    { ...none, reason: 'noCredentials', instance: 'cloud.0' },
+                    { port: 8443, secure: true },
+                    'de',
+                ),
+            ).to.equal(
+                'Adresse im Code: https://192.168.1.10:8443, https://10.0.0.5:8443\n' +
+                    'Kein ioBroker.pro-Konto im Code: cloud.0 arbeitet ohne Login und Passwort (APP-KEY), die App braucht beides.',
+            );
+            expect(describeVisuApp({ ...none, reason: 'noCloud', instance: '' }, { port: 8091 }, 'de')).to.contain(
+                'Es gibt keine cloud-Instanz.',
+            );
+            expect(
+                describeVisuApp({ ...none, reason: 'notRunning', instance: 'cloud.0' }, { port: 8091 }, 'de'),
+            ).to.contain('cloud.0 läuft nicht.');
+        });
+
+        it('falls back to English for a language it has no texts for, and has every text in every language', function () {
+            const none = { addresses: [], source: '', login: '' };
+            expect(describeVisuApp({ ...none, reason: 'ssl', instance: 'cloud.0' }, { port: 8091 }, 'xx')).to.equal(
+                'Address in the code: -\n' +
+                    'No ioBroker.pro account in the code: with authentication and https together cloud.0 does not hand it out.',
+            );
+            const languages = ['en', 'de', 'ru', 'pt', 'nl', 'fr', 'it', 'es', 'pl', 'uk', 'zh-cn'];
+            const reasons = ['noCloud', 'notRunning', 'noCredentials', 'ssl', 'failed'] as const;
+            for (const lang of languages) {
+                const texts = new Set<string>();
+                for (const reason of reasons) {
+                    const text = describeVisuApp({ ...none, reason, instance: 'cloud.7' }, { port: 8091 }, lang);
+                    expect(text, `${lang} ${reason}`).to.not.match(/%\w/);
+                    if (reason !== 'noCloud') {
+                        expect(text, `${lang} ${reason}`).to.contain('cloud.7');
+                    }
+                    texts.add(text);
+                }
+                expect(texts.size, lang).to.equal(reasons.length);
+                const account = describeVisuApp(
+                    { ...none, source: 'cloud.7', login: 'me@example.com', instance: 'cloud.7' },
+                    { port: 8091 },
+                    lang,
+                );
+                expect(account, lang).to.contain('me@example.com').and.to.contain('cloud.7');
+                if (lang !== 'en') {
+                    expect(account, lang).to.not.equal(
+                        describeVisuApp(
+                            { ...none, source: 'cloud.7', login: 'me@example.com', instance: 'cloud.7' },
+                            { port: 8091 },
+                            'en',
+                        ),
+                    );
+                }
+            }
+        });
     });
 });

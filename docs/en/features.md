@@ -193,7 +193,9 @@ The password is the one of the ioBroker user:
 A new password ends all logins of that user in Lovelace.
 
 ## ioBroker Visu app
-The ioBroker Visu app (iOS and Android) can show Lovelace. In the instance settings, the tab "App" shows a QR code for the tab "Local" of the app; it carries the address and the port of this instance. If a cloud instance is running, the code also carries its ioBroker.pro account with the password, so do not pass it on. With "Authentication" and https together, the cloud instance does not put its account into the code.
+The ioBroker Visu app (iOS and Android) can show Lovelace. In the instance settings, the tab "App" shows a QR code for the tab "Local" of the app; it carries the address and the port of this instance. In the app, choose "Lovelace" as application; the code cannot do that.
+
+If a cloud instance is running with login and password of ioBroker.pro, the code also carries that account with the password, for the access from outside - so do not pass it on. A cloud instance that works with its APP-KEY has no account for the app, and with "Authentication" and https together it does not hand it out. Above the code, the tab says which addresses and which account are in it, or why there is no account.
 
 ## System health of admin
 The adapter reports to the page "System health" of admin what only it knows:

@@ -505,10 +505,10 @@
           "lg": 8,
           "xl": 8
         },
-        "_appSsl": {
-          "type": "staticText",
-          "text": "With authentication and https together, a cloud instance does not put its ioBroker.pro account into the code: it then carries the address and the port only.",
-          "hidden": "!(data.auth && data.secure)",
+        // What the code carries and where the account comes from (command qrCodeInfo, no password in it).
+        "_appInfo": {
+          "type": "textSendTo",
+          "command": "qrCodeInfo",
           "newLine": true,
           "xs": 12,
           "sm": 12,

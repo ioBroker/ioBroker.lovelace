@@ -8,7 +8,7 @@ import type http2 from 'node:http2';
 import ApiServer from './lib/server';
 import { parseThemes } from './lib/themesYaml';
 import { getStateUsages } from './lib/stateUsages';
-import { buildVisuAppPayload } from './lib/visuApp';
+import { buildVisuAppPayload, describeVisuApp } from './lib/visuApp';
 import {
     agentGetCardTypes,
     agentGetDashboardConfig,
@@ -390,14 +390,16 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                         entities.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
                         adapter.sendTo(obj.from, obj.command, { native: { _entitiesTable: entities } }, obj.callback);
                     }
-                } else if (obj.command === 'qrCode') {
-                    // The QR code of the instance settings (tab "App"). It can carry the ioBroker.pro
-                    // password of a cloud instance, so only admin gets it - not a script, another adapter
-                    // or a card of the frontend (`iobroker/send_to`).
+                } else if (obj.command === 'qrCode' || obj.command === 'qrCodeInfo') {
+                    // The QR code of the instance settings (tab "App") and the line that says what is in it.
+                    // The code can carry the ioBroker.pro password of a cloud instance, the line its login,
+                    // so only admin gets them - not a script, another adapter or a card of the frontend
+                    // (`iobroker/send_to`).
                     if (!String(obj.from).startsWith('system.adapter.admin.')) {
-                        adapter.log.warn(`qrCode asked by ${obj.from}: refused, only admin gets it.`);
+                        adapter.log.warn(`${obj.command} asked by ${obj.from}: refused, only admin gets it.`);
                         answer({ error: 'only for admin' });
                     } else {
+                        const wantsInfo = obj.command === 'qrCodeInfo';
                         answer(
                             buildVisuAppPayload({
                                 namespace: adapter.namespace,
@@ -418,7 +420,14 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                                         timeout: 5000,
                                     }),
                                 log: adapter.log,
-                            }).then(result => result.payload),
+                            }).then(result =>
+                                wantsInfo
+                                    ? {
+                                          text: describeVisuApp(result, adapter.config, adapter.apiServer?.lang),
+                                          style: { whiteSpace: 'pre-line' },
+                                      }
+                                    : result.payload,
+                            ),
                         );
                     }
                 } else if (obj.command === 'send') {

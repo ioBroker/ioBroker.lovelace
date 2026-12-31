@@ -54,9 +54,22 @@ exports.runTests = function (suite) {
             );
         });
 
-        it('gives it to nobody else: it can carry a password', async () => {
-            const answer = await tools.sendToAsync(harness, 'lovelace.0', 'qrCode', {});
-            expect(answer).to.deep.equal({ error: 'only for admin' });
+        it('tells admin what the code carries: the address and why there is no account', async () => {
+            const answer = await sendAs(harness, 'system.adapter.admin.0', 'qrCodeInfo', {});
+            expect(answer.style).to.deep.equal({ whiteSpace: 'pre-line' });
+            const lines = answer.text.split('\n');
+            expect(lines).to.have.lengthOf(2);
+            // the first line names the addresses; the test database has no host object, so there is none
+            expect(lines[0]).to.match(/: (-|http:\/\/.+:\d+)$/);
+            // no cloud instance in the test database
+            expect(lines[1]).to.contain('ioBroker.pro').and.to.contain('cloud');
+        });
+
+        it('gives both to nobody else: the code can carry a password, the text a login', async () => {
+            for (const command of ['qrCode', 'qrCodeInfo']) {
+                const answer = await tools.sendToAsync(harness, 'lovelace.0', command, {});
+                expect(answer, command).to.deep.equal({ error: 'only for admin' });
+            }
         });
     });
 };

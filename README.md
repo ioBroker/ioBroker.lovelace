@@ -102,7 +102,7 @@ After that checkout modified version in `./build` folder. Then.
 * (Garfonso/Claude) A login lasts as long as it is used (30 days without use) instead of ending after the "Login timeout"; a new password or a disabled user ends it
 * (Garfonso/Claude) Settings and changes of the configuration are refused for users who are no administrators, and a picture upload needs a login
 * (Garfonso/Claude) A service call without data or a request the adapter cannot cope with no longer ends the adapter
-* (Garfonso/Claude) Instance settings: tab "App" with the QR code for the ioBroker Visu app
+* (Garfonso/Claude) Instance settings: tab "App" with the QR code for the ioBroker Visu app, and what the code carries
 * (Garfonso/Claude) "Forgot password?" of the login page says how the password is set in ioBroker, and the launch screen shows the ioBroker logo
 * (Garfonso/Claude) Removed the setting "Show users on login screen": the frontend does not show them, and the list of users no longer leaves the adapter without a login
 * (Garfonso/Claude) Reports to the system health of admin: dashboards that show entities which do not exist, a history instance that is missing or disabled
