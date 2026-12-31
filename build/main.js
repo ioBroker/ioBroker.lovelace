@@ -252,11 +252,12 @@ function startAdapter(options) {
             entities.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
             adapter.sendTo(obj.from, obj.command, { native: { _entitiesTable: entities } }, obj.callback);
           }
-        } else if (obj.command === "qrCode") {
+        } else if (obj.command === "qrCode" || obj.command === "qrCodeInfo") {
           if (!String(obj.from).startsWith("system.adapter.admin.")) {
-            adapter.log.warn(`qrCode asked by ${obj.from}: refused, only admin gets it.`);
+            adapter.log.warn(`${obj.command} asked by ${obj.from}: refused, only admin gets it.`);
             answer({ error: "only for admin" });
           } else {
+            const wantsInfo = obj.command === "qrCodeInfo";
             answer(
               (0, import_visuApp.buildVisuAppPayload)({
                 namespace: adapter.namespace,
@@ -275,7 +276,15 @@ function startAdapter(options) {
                   timeout: 5e3
                 }),
                 log: adapter.log
-              }).then((result) => result.payload)
+              }).then(
+                (result) => {
+                  var _a2;
+                  return wantsInfo ? {
+                    text: (0, import_visuApp.describeVisuApp)(result, adapter.config, (_a2 = adapter.apiServer) == null ? void 0 : _a2.lang),
+                    style: { whiteSpace: "pre-line" }
+                  } : result.payload;
+                }
+              )
             );
           }
         } else if (obj.command === "send") {

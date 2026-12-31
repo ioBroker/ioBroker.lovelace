@@ -186,14 +186,13 @@ class IoBrokerModule {
         if (!await this._may(user, "sendto")) {
           throw new IobError("unauthorized", `${user} may not send messages to instances`);
         }
-        return await this.adapter.sendToAsync(
-          instance,
-          typeof m.command === "string" ? m.command : "send",
-          (_c = m.message) != null ? _c : null,
-          {
-            timeout: Math.min(Math.max(Number(m.timeout) || 2e4, 1e3), 12e4)
-          }
-        );
+        const command = typeof m.command === "string" ? m.command : "send";
+        if (command === "qrCode") {
+          throw new IobError("unauthorized", "the QR code of the app is only shown in the settings");
+        }
+        return await this.adapter.sendToAsync(instance, command, (_c = m.message) != null ? _c : null, {
+          timeout: Math.min(Math.max(Number(m.timeout) || 2e4, 1e3), 12e4)
+        });
       }
       case "iobroker/get_history": {
         const id = this._id(m.state_id);
