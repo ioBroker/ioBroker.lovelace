@@ -203,7 +203,7 @@ Ein neues Passwort beendet alle Anmeldungen dieses Benutzers in Lovelace.
 ## ioBroker-Visu-App
 Die ioBroker-Visu-App (iOS und Android) kann Lovelace anzeigen. In den Instanzeinstellungen zeigt der Tab „App“ einen QR-Code für den Tab „Lokal“ der App; er enthält Adresse und Port dieser Instanz. In der App als Anwendung „Lovelace“ wählen; das kann der Code nicht.
 
-Läuft eine Cloud-Instanz mit Login und Passwort von ioBroker.pro, enthält der Code auch dieses Konto samt Passwort, für den Zugriff von außen – also nicht weitergeben. Eine Cloud-Instanz, die mit ihrem APP-KEY arbeitet, hat kein Konto für die App, und mit „Authentifizierung“ und https zusammen gibt sie es nicht heraus. Über dem Code steht im Tab, welche Adressen und welches Konto darin stehen, oder warum kein Konto dabei ist.
+Läuft eine Cloud-Instanz mit Login und Passwort von ioBroker.pro, enthält der Code auch dieses Konto samt Passwort, für den Zugriff von außen – also nicht weitergeben. Eine Cloud-Instanz, die mit ihrem APP-KEY oder mit iobroker.net arbeitet, hat kein Konto für die App und wird nicht gefragt, und mit „Authentifizierung“ und https zusammen gibt cloud das Konto nicht heraus. Über dem Code steht im Tab, welche Adressen und welches Konto darin stehen, oder warum kein Konto dabei ist.
 
 ## Systemzustand im Admin
 Der Adapter meldet an die Seite „Systemzustand“ des Admin, was nur er weiß:

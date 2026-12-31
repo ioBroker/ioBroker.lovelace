@@ -163,13 +163,13 @@ describe('visuApp (QR code of the ioBroker Visu app)', function () {
         }
     });
 
-    it('does not ask a cloud instance that is not running, and prefers what a running one says', async function () {
+    it('does not ask a cloud instance that is not running, and names the one that only has to be started', async function () {
+        const two = [
+            { _id: 'system.adapter.cloud.0', common: { enabled: true }, native: {} },
+            { _id: 'system.adapter.cloud.1', common: { enabled: true }, native: {} },
+        ];
         const { deps, sent } = makeDeps({
-            getInstances: () =>
-                Promise.resolve([
-                    { _id: 'system.adapter.cloud.0', common: { enabled: true }, native: {} },
-                    { _id: 'system.adapter.cloud.1', common: { enabled: true }, native: {} },
-                ]),
+            getInstances: () => Promise.resolve(two),
             isAlive: (instance: string) => Promise.resolve(instance === 'cloud.1'),
             sendTo: (instance, command, message) => {
                 sent.push({ instance, command, message });
@@ -178,7 +178,61 @@ describe('visuApp (QR code of the ioBroker Visu app)', function () {
         });
         const result = await buildVisuAppPayload(deps);
         expect(sent.map(m => m.instance)).to.deep.equal(['cloud.1']);
-        expect(result).to.include({ reason: 'noCredentials', instance: 'cloud.1' });
+        // cloud.1 has no account at all, cloud.0 may have one
+        expect(result).to.include({ reason: 'notRunning', instance: 'cloud.0' });
+
+        // an instance that was asked and refused says more than one that is not running
+        const refused = makeDeps({
+            getInstances: () => Promise.resolve(two),
+            isAlive: (instance: string) => Promise.resolve(instance === 'cloud.1'),
+            sendTo: () => Promise.resolve({ error: 'error_ssl' }),
+        });
+        expect(await buildVisuAppPayload(refused.deps)).to.include({ reason: 'ssl', instance: 'cloud.1' });
+    });
+
+    it('does not ask a cloud instance whose account is not one of iobroker.pro', async function () {
+        // cloud answers `qrCode` with the login and password it has, whatever its settings say
+        const cases: [Record<string, unknown>, string, string | undefined][] = [
+            // works with its APP-KEY, the login is left from before
+            [{ useCredentials: false, login: 'old@example.com', pass: 'old' }, 'noCredentials', undefined],
+            [{ useCredentials: true, server: 'iobroker.net' }, 'otherServer', 'iobroker.net'],
+        ];
+        for (const [native, reason, server] of cases) {
+            const { deps, sent } = makeDeps({
+                getInstances: () =>
+                    Promise.resolve([{ _id: 'system.adapter.cloud.0', common: { enabled: true }, native }]),
+            });
+            const result = await buildVisuAppPayload(deps);
+            expect(sent, reason).to.have.lengthOf(0);
+            expect(result, reason).to.include({ source: '', login: '', reason, instance: 'cloud.0' });
+            expect(result.server, reason).to.equal(server);
+            expect(decode(result.payload), reason).to.contain('|cu:|cp:|');
+        }
+
+        // asked: iobroker.pro, or no server set (which is iobroker.pro for cloud)
+        for (const native of [{ useCredentials: true, server: 'iobroker.pro' }, { server: '' }, {}]) {
+            const { deps, sent } = makeDeps({
+                getInstances: () =>
+                    Promise.resolve([{ _id: 'system.adapter.cloud.0', common: { enabled: true }, native }]),
+            });
+            const result = await buildVisuAppPayload(deps);
+            expect(sent, JSON.stringify(native)).to.have.lengthOf(1);
+            expect(result, JSON.stringify(native)).to.include({ source: 'cloud.0', login: 'me@example.com' });
+        }
+    });
+
+    it('prefers an instance that only has to be started to one whose settings rule it out', async function () {
+        const { deps, sent } = makeDeps({
+            getInstances: () =>
+                Promise.resolve([
+                    { _id: 'system.adapter.cloud.0', common: { enabled: true }, native: { useCredentials: false } },
+                    { _id: 'system.adapter.cloud.1', common: { enabled: true }, native: { useCredentials: true } },
+                ]),
+            isAlive: (instance: string) => Promise.resolve(instance === 'cloud.0'),
+        });
+        const result = await buildVisuAppPayload(deps);
+        expect(sent).to.have.lengthOf(0);
+        expect(result).to.include({ reason: 'notRunning', instance: 'cloud.1' });
     });
 
     describe('describeVisuApp', function () {
@@ -213,6 +267,15 @@ describe('visuApp (QR code of the ioBroker Visu app)', function () {
             expect(
                 describeVisuApp({ ...none, reason: 'notRunning', instance: 'cloud.0' }, { port: 8091 }, 'de'),
             ).to.contain('cloud.0 läuft nicht.');
+            expect(
+                describeVisuApp(
+                    { ...none, reason: 'otherServer', instance: 'cloud.0', server: 'iobroker.net' },
+                    { port: 8091 },
+                    'de',
+                ),
+            ).to.contain(
+                'cloud.0 nutzt einen anderen Server (iobroker.net), die App meldet sich nur bei iobroker.pro an.',
+            );
         });
 
         it('falls back to English for a language it has no texts for, and has every text in every language', function () {
@@ -222,12 +285,17 @@ describe('visuApp (QR code of the ioBroker Visu app)', function () {
                     'No ioBroker.pro account in the code: with authentication and https together cloud.0 does not hand it out.',
             );
             const languages = ['en', 'de', 'ru', 'pt', 'nl', 'fr', 'it', 'es', 'pl', 'uk', 'zh-cn'];
-            const reasons = ['noCloud', 'notRunning', 'noCredentials', 'ssl', 'failed'] as const;
+            const reasons = ['noCloud', 'notRunning', 'noCredentials', 'otherServer', 'ssl', 'failed'] as const;
             for (const lang of languages) {
                 const texts = new Set<string>();
                 for (const reason of reasons) {
-                    const text = describeVisuApp({ ...none, reason, instance: 'cloud.7' }, { port: 8091 }, lang);
+                    const text = describeVisuApp(
+                        { ...none, reason, instance: 'cloud.7', server: 'iobroker.net' },
+                        { port: 8091 },
+                        lang,
+                    );
                     expect(text, `${lang} ${reason}`).to.not.match(/%\w/);
+                    expect(text.includes('iobroker.net'), `${lang} ${reason}`).to.equal(reason === 'otherServer');
                     if (reason !== 'noCloud') {
                         expect(text, `${lang} ${reason}`).to.contain('cloud.7');
                     }
