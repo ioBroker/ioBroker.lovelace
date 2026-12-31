@@ -1157,7 +1157,10 @@ class WebServer {
                 if (state) {
                     await this.onStateChange(entity.context.STATE.getId, state);
                 } else {
-                    entity.state = 'unknown';
+                    // a to-do list whose state has no value yet is an empty list: its module counted 0
+                    if (entity.context.type !== 'todo') {
+                        entity.state = 'unknown';
+                    }
                     entity.last_changed = Date.now() / 1000;
                     entity.last_updated = entity.last_changed;
                 }
