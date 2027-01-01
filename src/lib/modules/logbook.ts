@@ -1,4 +1,23 @@
+import { randomBytes } from 'node:crypto';
+
 const WS_OPEN = 1; // WebSocket.OPEN
+
+/** How many action calls the "Action history" of the tools keeps. They are kept in memory only. */
+const MAX_ACTION_CALLS = 500;
+/** Service data nobody should read back in a list: the code of an alarm panel or a lock */
+const SECRET_SERVICE_DATA = ['code'];
+
+/** An action (service) the frontend called, as `logbook/get_action_calls` reports it */
+interface ActionCall {
+    /** when it was called, in seconds */
+    when: number;
+    domain: string;
+    service: string;
+    /** the data of the call, with its targets (`entity_id`, `device_id`, `area_id`, ...) */
+    service_data: Record<string, unknown>;
+    context_id: string;
+    context_user_id: string | null;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const entityDataSingleton = require('../../../lib/dataSingleton') as {
@@ -73,6 +92,9 @@ function adapterOfState(from: string | undefined): string | undefined {
 class LogbookModule {
     private adapter: AdapterWithConfig;
     private getUsedEntityIDs: () => string[];
+    private resolveUser?: (ws: unknown) => string | undefined;
+    /** the actions called since the adapter started, oldest first */
+    private actionCalls: ActionCall[] = [];
 
     /**
      * Create a new logbook module.
@@ -80,10 +102,62 @@ class LogbookModule {
      * @param options - options object with adapter and getUsedEntityIDs function
      * @param options.adapter - ioBroker adapter instance
      * @param options.getUsedEntityIDs - function returning all currently used HA entity ids
+     * @param options.resolveUser - the id of the user a connection belongs to
      */
-    constructor(options: { adapter: AdapterWithConfig; getUsedEntityIDs: () => string[] }) {
+    constructor(options: {
+        adapter: AdapterWithConfig;
+        getUsedEntityIDs: () => string[];
+        resolveUser?: (ws: unknown) => string | undefined;
+    }) {
         this.adapter = options.adapter;
         this.getUsedEntityIDs = options.getUsedEntityIDs;
+        this.resolveUser = options.resolveUser;
+    }
+
+    /**
+     * Note an action the frontend calls, for the "Action history" of the tools. It is not handled
+     * here, so the answer is always false.
+     *
+     * @param ws - websocket connection the call came in on
+     * @param data - the `call_service` message
+     */
+    processServiceCall(ws: unknown, data: Record<string, unknown>): boolean {
+        if (typeof data.domain !== 'string' || typeof data.service !== 'string') {
+            return false;
+        }
+        let serviceData: Record<string, unknown> = {};
+        try {
+            // A copy, with the targets where Home Assistant puts them: the server changes the message
+            // while it handles the call.
+            serviceData = JSON.parse(
+                JSON.stringify({ ...(data.service_data as object), ...(data.target as object) }),
+            ) as Record<string, unknown>;
+        } catch {
+            // not worth failing the call for: it is listed without its data
+        }
+        for (const key of SECRET_SERVICE_DATA) {
+            if (key in serviceData) {
+                serviceData[key] = '***';
+            }
+        }
+        let user: string | undefined;
+        try {
+            user = this.resolveUser?.(ws);
+        } catch {
+            // a connection without a known user
+        }
+        this.actionCalls.push({
+            when: Date.now() / 1000,
+            domain: data.domain,
+            service: data.service,
+            service_data: serviceData,
+            context_id: randomBytes(16).toString('hex'),
+            context_user_id: user ?? null,
+        });
+        if (this.actionCalls.length > MAX_ACTION_CALLS) {
+            this.actionCalls.shift();
+        }
+        return false;
     }
 
     /**
@@ -280,6 +354,13 @@ class LogbookModule {
                 this.adapter.log.error(`Could not create logbook answer: ${(e as Error).stack}`);
                 this.sendLogbookResponse(ws, message.id, undefined, undefined, []);
             }
+            return true;
+        } else if (message.type === 'logbook/get_action_calls') {
+            // Tools -> Action history. An invalid time compares false, so it does not limit the list.
+            const start = new Date(message.start_time as string).getTime() / 1000;
+            const end = new Date(message.end_time as string).getTime() / 1000;
+            const calls = this.actionCalls.filter(call => !(call.when < start) && !(call.when > end));
+            ws.send(JSON.stringify({ id: message.id, type: 'result', success: true, result: calls }));
             return true;
         } else if (message.type === 'trace/contexts') {
             ws.send(JSON.stringify({ id: message.id, type: 'result', success: true, result: {} }));

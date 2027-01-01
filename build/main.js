@@ -27,8 +27,10 @@ var import_webserver = require("@iobroker/webserver");
 var import_server = __toESM(require("./lib/server"));
 var import_themesYaml = require("./lib/themesYaml");
 var import_stateUsages = require("./lib/stateUsages");
+var import_visuApp = require("./lib/visuApp");
 var import_agentApi = require("./lib/agentApi");
 var import_screenApi = require("./lib/screenApi");
+var import_listApi = require("./lib/listApi");
 const words = require("../admin/words");
 function formatEntityIds(obj) {
   if (!obj) {
@@ -143,6 +145,18 @@ function startAdapter(options) {
           answer(
             obj.command === "show" ? (0, import_screenApi.screenShow)(obj.message, screenContext) : obj.command === "hide" ? (0, import_screenApi.screenHide)(obj.message, screenContext) : (0, import_screenApi.screenAsk)(obj.message, screenContext)
           );
+        } else if (obj.command === "getLists") {
+          answer((0, import_listApi.listGetLists)(adapter.apiServer.listContext()));
+        } else if (obj.command === "getItems") {
+          answer((0, import_listApi.listGetItems)(obj.message, adapter.apiServer.listContext()));
+        } else if (obj.command === "addItem") {
+          answer((0, import_listApi.listAddItem)(obj.message, adapter.apiServer.listContext()));
+        } else if (obj.command === "updateItem") {
+          answer((0, import_listApi.listUpdateItem)(obj.message, adapter.apiServer.listContext()));
+        } else if (obj.command === "completeItem") {
+          answer((0, import_listApi.listCompleteItem)(obj.message, adapter.apiServer.listContext()));
+        } else if (obj.command === "removeItem") {
+          answer((0, import_listApi.listRemoveItem)(obj.message, adapter.apiServer.listContext()));
         } else if (obj.command === "browse") {
           obj.callback && adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
         } else if (obj.command === "getStateUsages") {
@@ -161,6 +175,14 @@ function startAdapter(options) {
             }),
             obj.callback
           );
+        } else if (obj.command === "getHealth") {
+          if (obj.callback) {
+            const send = (findings) => adapter.sendTo(obj.from, obj.command, findings, obj.callback);
+            (adapter.apiServer ? adapter.apiServer.getHealth() : Promise.resolve([])).then(send, (e) => {
+              adapter.log.warn(`Cannot collect the findings for the system health: ${e}`);
+              send([]);
+            });
+          }
         } else if (obj.command === "regenerateEntityIds") {
           const format = (_d = obj.message) == null ? void 0 : _d.format;
           void adapter.apiServer._regenerateAutoEntityIds(format).then(
@@ -229,6 +251,41 @@ function startAdapter(options) {
             });
             entities.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
             adapter.sendTo(obj.from, obj.command, { native: { _entitiesTable: entities } }, obj.callback);
+          }
+        } else if (obj.command === "qrCode" || obj.command === "qrCodeInfo") {
+          if (!String(obj.from).startsWith("system.adapter.admin.")) {
+            adapter.log.warn(`${obj.command} asked by ${obj.from}: refused, only admin gets it.`);
+            answer({ error: "only for admin" });
+          } else {
+            const wantsInfo = obj.command === "qrCodeInfo";
+            answer(
+              (0, import_visuApp.buildVisuAppPayload)({
+                namespace: adapter.namespace,
+                host: adapter.host || "",
+                config: adapter.config,
+                getObject: (id) => adapter.getForeignObjectAsync(id),
+                getInstances: async (name) => (await adapter.getObjectViewAsync("system", "instance", {
+                  startkey: `system.adapter.${name}.`,
+                  endkey: `system.adapter.${name}.\u9999`
+                })).rows.map((row) => row.value),
+                isAlive: async (instance) => {
+                  var _a2;
+                  return !!((_a2 = await adapter.getForeignStateAsync(`system.adapter.${instance}.alive`)) == null ? void 0 : _a2.val);
+                },
+                sendTo: (instance, command, message) => adapter.sendToAsync(instance, command, message, {
+                  timeout: 5e3
+                }),
+                log: adapter.log
+              }).then(
+                (result) => {
+                  var _a2;
+                  return wantsInfo ? {
+                    text: (0, import_visuApp.describeVisuApp)(result, adapter.config, (_a2 = adapter.apiServer) == null ? void 0 : _a2.lang),
+                    style: { whiteSpace: "pre-line" }
+                  } : result.payload;
+                }
+              )
+            );
           }
         } else if (obj.command === "send") {
           void adapter.apiServer.onStateChange(`${adapter.namespace}.notifications.add`, {

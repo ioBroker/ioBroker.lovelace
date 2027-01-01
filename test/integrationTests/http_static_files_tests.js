@@ -1,5 +1,8 @@
 /* global it before */
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
+const zlib = require('node:zlib');
 const tools = require('./testTools');
 const expect = require('chai').expect;
 
@@ -17,6 +20,27 @@ function rawGet(urlPath) {
             res.on('data', chunk => (body += chunk));
             res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
         }).on('error', reject);
+    });
+}
+
+/**
+ * GET request of a client that accepts brotli, the way every current browser does on https and on localhost.
+ *
+ * @param {string} urlPath path to request
+ * @returns {Promise<{status: number, headers: object, body: Buffer}>} status, headers and the body as it was sent
+ */
+function getCompressed(urlPath) {
+    return new Promise((resolve, reject) => {
+        http.get(
+            { host: '127.0.0.1', port: tools.lovelacePort, path: urlPath, headers: { 'accept-encoding': 'br' } },
+            res => {
+                const chunks = [];
+                res.on('data', chunk => chunks.push(chunk));
+                res.on('end', () =>
+                    resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }),
+                );
+            },
+        ).on('error', reject);
     });
 }
 
@@ -95,6 +119,25 @@ exports.runTests = function (suite) {
             const sprite = await rawGet('/static/map/sprites/base.json?v=f18fcb40');
             expect(sprite.status).to.equal(200);
             expect(JSON.parse(sprite.body)).to.be.an('object');
+        });
+
+        it('serves the same content with and without compression', async () => {
+            // `npm run rename` puts the ioBroker name into the frontend files. Their precompressed copies
+            // were left as they came from the build, and those are what a browser gets: the tab title and
+            // the texts said "Home Assistant" on https and on localhost, but "ioBroker" on plain http.
+            const folder = path.join(__dirname, '../../hass_frontend/static/translations');
+            const names = fs.readdirSync(folder).filter(name => /^(en|de)-[0-9a-f]+\.json$/.test(name));
+            expect(names).to.have.length(2);
+            for (const name of names) {
+                const plain = await rawGet(`/static/translations/${name}`);
+                const compressed = await getCompressed(`/static/translations/${name}`);
+                expect(plain.status, name).to.equal(200);
+                expect(compressed.headers['content-encoding'], name).to.equal('br');
+                const text = zlib.brotliDecompressSync(compressed.body).toString('utf8');
+                expect(text === plain.body, `${name} differs when it is sent compressed`).to.be.true;
+                expect(text, name).to.include('ioBroker');
+                expect(text, name).to.not.include('Home Assistant');
+            }
         });
 
         it('answers the Bubble Card modules file with an empty one', async () => {

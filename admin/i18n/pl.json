@@ -208,7 +208,6 @@
     "lock — on: Unlocked / off: Locked": "lock — wł: Odblokowane / wył: Zablokowane",
     "Lock / unlock (SET)": "Zamknij/otwórz (SET)",
     "Lock states": "Stany zamka",
-    "Login timeout(sec)": "Czas oczekiwania logowania(sek.)",
     "Longitude": "Długość geograficzna",
     "Longitude state": "Stan długości geogr.",
     "lovelace adapter settings": "Ustawienia adaptera dla lovelace",
@@ -346,7 +345,6 @@
     "shade — shade": "shade — Roleta",
     "Show attributes": "Pokaż atrybuty",
     "Shows widgets of ioBroker adapters (web components) as Lovelace cards. The cards can then read and write states, read objects and send messages to adapter instances – with the rights of the logged-in user, or of the \"Run as\" user without authentication. Only switch it on when you use these cards.": "Pokazuje widżety adapterów ioBroker (komponenty webowe) jako karty Lovelace. Karty mogą wtedy odczytywać i zapisywać stany, odczytywać obiekty i wysyłać wiadomości do instancji adapterów – z uprawnieniami zalogowanego użytkownika, a bez uwierzytelniania użytkownika z pola „Uruchom jako”. Włącz tylko, jeśli używasz tych kart.",
-    "showUsersOnLoginScreen": "Pokaż użytkowników na ekranie logowania",
     "Shuffle (SHUFFLE)": "Losowo (SHUFFLE)",
     "Shutter": "Migawka",
     "shutter — shutter": "shutter — Roleta zewnętrzna",
@@ -455,5 +453,10 @@
     "Every key of the device": "Wszystkie przyciski urządzenia",
     "No key buttons": "Bez przycisków klawiszy",
     "Assistant instance": "Instancja asystenta",
-    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Okno Assist pyta tę instancję ioBroker.assistant: tekstem, a jeśli włączono tam głos, także przez mikrofon. Bez instancji pytania są zapisywane w stanie conversation."
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Okno Assist pyta tę instancję ioBroker.assistant: tekstem, a jeśli włączono tam głos, także przez mikrofon. Bez instancji pytania są zapisywane w stanie conversation.",
+    "Lifetime of an access token (sec)": "Ważność tokenu dostępu (s)",
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Przeglądarka sama odnawia token. Logowanie kończy się po 30 dniach bez użycia, po wylogowaniu lub gdy zmieni się hasło użytkownika.",
+    "App": "Aplikacja",
+    "QR code for the ioBroker Visu app": "Kod QR dla aplikacji ioBroker Visu",
+    "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "Zeskanuj ten kod w zakładce „Lokalne” aplikacji ioBroker Visu, aby połączyć ją z tą instancją. Zawiera adres i port zapisanych ustawień. Jeśli działa instancja cloud, kod zawiera także jej konto ioBroker.pro wraz z hasłem: nie udostępniaj go."
 }

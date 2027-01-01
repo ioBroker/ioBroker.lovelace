@@ -55,23 +55,30 @@ interface EnergyPreferences {
     energy_sources: EnergySource[];
     device_consumption: DeviceConsumption[];
     device_consumption_water: DeviceConsumption[];
+    device_consumption_gas: DeviceConsumption[];
 }
 
-const EMPTY_PREFS: EnergyPreferences = {
-    energy_sources: [],
-    device_consumption: [],
-    device_consumption_water: [],
-};
+/**
+ * Preferences with every list the frontend expects. It maps over each of them without a check, so
+ * one that is missing takes the energy dashboard down - and preferences stored by an older version
+ * of the adapter lack the lists that were added since (gas devices came with frontend 20261125).
+ *
+ * @param prefs - what was stored or sent, if anything
+ */
+function completePrefs(prefs?: Partial<EnergyPreferences> | null): EnergyPreferences {
+    return {
+        ...prefs,
+        energy_sources: prefs?.energy_sources ?? [],
+        device_consumption: prefs?.device_consumption ?? [],
+        device_consumption_water: prefs?.device_consumption_water ?? [],
+        device_consumption_gas: prefs?.device_consumption_gas ?? [],
+    };
+}
 
 class EnergyModule {
     private adapter: ioBroker.Adapter;
     private sendResponse: SendResponseFn;
-    private _prefs: EnergyPreferences = {
-        ...EMPTY_PREFS,
-        energy_sources: [],
-        device_consumption: [],
-        device_consumption_water: [],
-    };
+    private _prefs: EnergyPreferences = completePrefs();
 
     constructor(options: { adapter: ioBroker.Adapter; sendResponse: SendResponseFn }) {
         this.adapter = options.adapter;
@@ -81,16 +88,11 @@ class EnergyModule {
     async init(): Promise<void> {
         const storage = await this.adapter.getObjectAsync(`${STORAGE_PREFIX}energyPrefs`);
         const native = (storage as ioBroker.Object & { native: Record<string, unknown> })?.native;
-        this._prefs = (native?.prefs as EnergyPreferences) || {
-            ...EMPTY_PREFS,
-            energy_sources: [],
-            device_consumption: [],
-            device_consumption_water: [],
-        };
+        this._prefs = completePrefs(native?.prefs as Partial<EnergyPreferences> | undefined);
         // Also derive on load, not just on save: preferences stored by an older adapter version
         // (which never derived it) would otherwise keep their power graphs empty until the user
         // opens and re-saves the energy settings dialog.
-        this._prefs.energy_sources = this._processEnergySources(this._prefs.energy_sources || []);
+        this._prefs.energy_sources = this._processEnergySources(this._prefs.energy_sources);
         this.adapter.log.debug('modules/energyModule: init done.');
     }
 
@@ -240,11 +242,13 @@ class EnergyModule {
         energy_sources: unknown[][];
         device_consumption: unknown[][];
         device_consumption_water: unknown[][];
+        device_consumption_gas: unknown[][];
     } {
         return {
             energy_sources: this._prefs.energy_sources.map(() => []),
             device_consumption: this._prefs.device_consumption.map(() => []),
             device_consumption_water: this._prefs.device_consumption_water.map(() => []),
+            device_consumption_gas: this._prefs.device_consumption_gas.map(() => []),
         };
     }
 
@@ -277,6 +281,9 @@ class EnergyModule {
                     device_consumption_water:
                         (message.device_consumption_water as DeviceConsumption[] | undefined) ??
                         this._prefs.device_consumption_water,
+                    device_consumption_gas:
+                        (message.device_consumption_gas as DeviceConsumption[] | undefined) ??
+                        this._prefs.device_consumption_gas,
                 };
                 this._prefs = updated;
                 void this._save();

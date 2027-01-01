@@ -63,11 +63,11 @@ type AdapterWithConfig = ioBroker.Adapter & {
 
 /**
  * Version reported to the browser_mod frontend. Must match the version bundled in
- * hass_frontend/static_cards/browser_mod.js (its internal `Mt` constant). If they differ,
+ * hass_frontend/static_cards/browser_mod.js (the one version string in that file). If they differ,
  * the frontend shows a "Browser Mod version mismatch" reload prompt. Bump this whenever the
  * shipped browser_mod frontend is updated.
  */
-const BROWSER_MOD_VERSION = '3.3.0';
+const BROWSER_MOD_VERSION = '3.6.1';
 
 /**
  * Support for browser_mod integration.

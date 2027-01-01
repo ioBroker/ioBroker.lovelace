@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { BaseEntity } from '../entities/baseEntity';
-import { TodoEntity } from '../entities/todoEntity';
+import { countOpenItems, TodoEntity } from '../entities/todoEntity';
 
 const WS_OPEN = 1; // WebSocket.OPEN
 
@@ -9,15 +9,26 @@ const TodoItemStatus = {
     Completed: 'completed',
 } as const;
 
+/** One item of a list, as it is stored in the ioBroker state and sent to the frontend. */
 interface TodoItem {
+    /** The text of the item. */
     summary?: string;
-    name?: string;
+    /** Its ID, which the frontend and the `list` commands address it with. */
     uid?: string;
-    id?: string;
+    /** `needs_action` or `completed`. */
     status?: string;
-    complete?: boolean;
+    /** `YYYY-MM-DD` for a day or an ISO 8601 time, null without a due date. */
     due: string | null;
+    /** More text about the item, null without one. */
     description: string | null;
+}
+
+/** What can change on an item: `undefined` keeps a value, `null` removes a due date or a description. */
+interface ItemChanges {
+    summary?: string;
+    status?: string;
+    due?: string | null;
+    description?: string | null;
 }
 
 interface TodoList {
@@ -64,9 +75,82 @@ interface ServerWithRespond {
 }
 
 /**
- * Todo module.
+ * The items of a list as this module keeps them, from whatever the ioBroker state holds: the list of this
+ * adapter, the one an older shopping list card stored (`name`, `id`, `complete`) or plain texts a script wrote.
+ * An item without an ID gets one, because nothing can address it otherwise.
+ *
+ * @param raw the parsed content of the ioBroker state
+ */
+function normalizeItems(raw: unknown): TodoItem[] {
+    if (!Array.isArray(raw)) {
+        return [];
+    }
+    const items: TodoItem[] = [];
+    for (const entry of raw) {
+        if (typeof entry === 'string') {
+            if (entry.trim()) {
+                items.push({
+                    summary: entry.trim(),
+                    uid: crypto.randomUUID(),
+                    status: TodoItemStatus.NeedsAction,
+                    due: null,
+                    description: null,
+                });
+            }
+            continue;
+        }
+        if (!entry || typeof entry !== 'object') {
+            continue;
+        }
+        const item = entry as TodoItem & { name?: string; id?: string | number; complete?: boolean };
+        if (item.name && !item.summary) {
+            item.summary = item.name;
+            delete item.name;
+        }
+        if (item.id !== undefined && item.id !== null && !item.uid) {
+            item.uid = String(item.id);
+            delete item.id;
+        }
+        if (item.complete !== undefined && !item.status) {
+            item.status = item.complete ? TodoItemStatus.Completed : TodoItemStatus.NeedsAction;
+            delete item.complete;
+        }
+        item.uid = item.uid || crypto.randomUUID();
+        item.status = item.status || TodoItemStatus.NeedsAction;
+        item.due = item.due || null;
+        item.description = item.description || null;
+        items.push(item);
+    }
+    return items;
+}
+
+/**
+ * The due date of a service call of the frontend, which sends a day as `due_date` and a time as `due_datetime`:
+ * the value, null to remove it, undefined when the call says nothing about it.
+ *
+ * @param data the `service_data` of the call
+ */
+function dueOf(data: Record<string, unknown>): string | null | undefined {
+    const keys = ['due_datetime', 'due_date', 'due'];
+    for (const key of keys) {
+        const value = data[key];
+        if (typeof value === 'string' && value) {
+            return value;
+        }
+    }
+    return keys.some(key => key in data) ? null : undefined;
+}
+
+/**
+ * Todo module: the to-do lists of the frontend (domain `todo`). A list is one ioBroker state with the items as
+ * JSON; the shopping list `todo.shoppinglist` (`control.shopping_list`) is always there, more lists are manual
+ * entities of the type `todo`. The `list` commands of the agent API (`src/lib/listApi.ts`) use the same methods
+ * as the service calls of the frontend.
  */
 class TodoModule {
+    /** The entity_id of the shopping list every instance has. */
+    static readonly SHOPPING_LIST = 'todo.shoppinglist';
+
     private adapter: ioBroker.Adapter;
     private entityData: EntityData;
     private getWebsocketServer: () => WsServer | undefined;
@@ -96,15 +180,35 @@ class TodoModule {
     }
 
     /**
-     * Store todo list in ioBroker state.
+     * Store todo list in ioBroker state, a moment later: a change in the frontend is often followed by the next.
      *
      * @param todoList - the todo list to persist
      */
     private _storeTodolist(todoList: TodoList): void {
         todoList.timeout && this.adapter.clearTimeout(todoList.timeout);
         todoList.timeout = this.adapter.setTimeout(async () => {
+            todoList.timeout = undefined;
             await this.adapter.setForeignStateAsync(todoList.ioBrokerId, JSON.stringify(todoList.items), true);
         }, 500);
+    }
+
+    /**
+     * A list changed: the entity counts its open items again, the open browsers get the items and the ioBroker
+     * state is written.
+     *
+     * @param todoList - the list that changed
+     * @param now - write the state before returning, for a caller that answers "done" (the `list` commands)
+     */
+    private async _changed(todoList: TodoList, now = false): Promise<void> {
+        todoList.entity.state = String(countOpenItems(todoList.items));
+        this._publishUpdate(todoList);
+        if (now) {
+            todoList.timeout && this.adapter.clearTimeout(todoList.timeout);
+            todoList.timeout = undefined;
+            await this.adapter.setForeignStateAsync(todoList.ioBrokerId, JSON.stringify(todoList.items), true);
+        } else {
+            this._storeTodolist(todoList);
+        }
     }
 
     /**
@@ -136,6 +240,132 @@ class TodoModule {
     }
 
     /**
+     * The entity of a list, undefined for an entity_id that is no list of this instance.
+     *
+     * @param entityId - the entity_id, e.g. `todo.shoppinglist`
+     */
+    private _listEntity(entityId: unknown): EntityLike | undefined {
+        if (typeof entityId !== 'string' || !entityId.startsWith('todo.')) {
+            return undefined;
+        }
+        return this.entityData.entityId2Entity[entityId];
+    }
+
+    /**
+     * Every list of this instance, with the number of items that are not done.
+     */
+    listLists(): { id: string; name: string; open: number }[] {
+        return this.entityData.entities
+            .filter(entity => typeof entity.entity_id === 'string' && entity.entity_id.startsWith('todo.'))
+            .map(entity => ({
+                id: entity.entity_id,
+                name:
+                    typeof entity.attributes?.friendly_name === 'string' && entity.attributes.friendly_name
+                        ? entity.attributes.friendly_name
+                        : entity.entity_id,
+                open: Number(entity.state) || 0,
+            }));
+    }
+
+    /**
+     * The items of a list, undefined when there is no such list.
+     *
+     * @param entityId - the entity_id of the list
+     */
+    async getItems(entityId: string): Promise<TodoItem[] | undefined> {
+        const entity = this._listEntity(entityId);
+        return entity ? (await this._getTodoList(entity)).items : undefined;
+    }
+
+    /**
+     * Puts a new item on a list; undefined when there is no such list.
+     *
+     * @param entityId - the entity_id of the list
+     * @param item - the text of the item, and optionally its due date and description
+     * @param item.summary - the text
+     * @param item.due - `YYYY-MM-DD` or an ISO 8601 time
+     * @param item.description - more text about the item
+     * @param now - write the ioBroker state before returning
+     */
+    async addItem(
+        entityId: string,
+        item: { summary: string; due?: string | null; description?: string | null },
+        now = false,
+    ): Promise<TodoItem | undefined> {
+        const entity = this._listEntity(entityId);
+        if (!entity) {
+            return undefined;
+        }
+        const todoList = await this._getTodoList(entity);
+        const added: TodoItem = {
+            summary: item.summary,
+            uid: crypto.randomUUID(),
+            status: TodoItemStatus.NeedsAction,
+            due: item.due || null,
+            description: item.description || null,
+        };
+        todoList.items.push(added);
+        await this._changed(todoList, now);
+        return added;
+    }
+
+    /**
+     * Changes an item; undefined when there is no such list or item.
+     *
+     * @param entityId - the entity_id of the list
+     * @param uid - the ID of the item
+     * @param changes - what changes
+     * @param now - write the ioBroker state before returning
+     */
+    async updateItem(entityId: string, uid: string, changes: ItemChanges, now = false): Promise<TodoItem | undefined> {
+        const entity = this._listEntity(entityId);
+        if (!entity) {
+            return undefined;
+        }
+        const todoList = await this._getTodoList(entity);
+        const item = todoList.items.find(candidate => candidate.uid === uid);
+        if (!item) {
+            return undefined;
+        }
+        if (changes.summary) {
+            item.summary = changes.summary;
+        }
+        if (changes.status === TodoItemStatus.Completed || changes.status === TodoItemStatus.NeedsAction) {
+            item.status = changes.status;
+        }
+        if (changes.due !== undefined) {
+            item.due = changes.due || null;
+        }
+        if (changes.description !== undefined) {
+            item.description = changes.description || null;
+        }
+        await this._changed(todoList, now);
+        return item;
+    }
+
+    /**
+     * Takes items off a list. Answers how many were removed, undefined when there is no such list.
+     *
+     * @param entityId - the entity_id of the list
+     * @param uids - the IDs of the items
+     * @param now - write the ioBroker state before returning
+     */
+    async removeItems(entityId: string, uids: string[], now = false): Promise<number | undefined> {
+        const entity = this._listEntity(entityId);
+        if (!entity) {
+            return undefined;
+        }
+        const todoList = await this._getTodoList(entity);
+        const before = todoList.items.length;
+        todoList.items = todoList.items.filter(item => !uids.includes(item.uid!));
+        const removed = before - todoList.items.length;
+        if (removed) {
+            await this._changed(todoList, now);
+        }
+        return removed;
+    }
+
+    /**
      * Process message for todo module.
      *
      * @param ws - websocket connection to the client
@@ -144,54 +374,42 @@ class TodoModule {
     async processMessage(ws: WsClient, message: Record<string, unknown>): Promise<boolean> {
         const msgType = message.type as string;
         if (msgType?.startsWith('todo/')) {
+            const entity = this._listEntity(message.entity_id);
+            if (!entity) {
+                this.adapter.log.warn(`Unknown todo entity: ${String(message.entity_id)}`);
+            }
             if (msgType === 'todo/item/subscribe') {
                 ws._subscribes.todo = ws._subscribes.todo || [];
-
-                const result = [
-                    { id: message.id, type: 'result', success: true, result: null },
-                    { id: message.id, type: 'event', event: { items: [] } },
-                ];
-
-                const parameters = {
+                (ws._subscribes.todo as unknown[]).push({
                     entityId: message.entity_id as string,
                     id: Number(message.id),
-                };
-                (ws._subscribes.todo as unknown[]).push(parameters);
-
-                const entity = this.entityData.entityId2Entity[message.entity_id as string];
-                if (entity) {
-                    const ioBrokerId = entity.context.STATE.getId || entity.context.STATE.setId!;
-                    const state = await this.adapter.getForeignStateAsync(ioBrokerId);
-                    if (state && state.val) {
-                        try {
-                            (result[1] as { event: { items: unknown[] } }).event.items = JSON.parse(
-                                state.val as string,
-                            );
-                        } catch (e) {
-                            this.adapter.log.warn(
-                                `Cannot parse todo items of ${ioBrokerId}: ${String(state.val)}, ${String(e)}`,
-                            );
-                        }
-                    }
-                } else {
-                    this.adapter.log.warn(`Unknown todo entity: ${String(message.entity_id)}`);
-                }
-                console.dir(result);
-                ws.send(JSON.stringify(result));
+                });
+                const items = entity ? (await this._getTodoList(entity)).items : [];
+                ws.send(
+                    JSON.stringify([
+                        { id: message.id, type: 'result', success: true, result: null },
+                        { id: message.id, type: 'event', event: { items } },
+                    ]),
+                );
+            } else if (msgType === 'todo/item/list') {
+                const items = entity ? (await this._getTodoList(entity)).items : [];
+                this.server._sendResponse(ws, message.id, { items });
             } else if (msgType === 'todo/item/move') {
-                const entity = this.entityData.entityId2Entity[message.entity_id as string];
-                const todoList = await this._getTodoList(entity);
-                const item = todoList.items.find(item => item.uid === message.uid);
-                todoList.items = todoList.items.filter(item => item.uid !== message.uid);
-                const previousItem = todoList.items.find(item => item.uid === message.previous_uid);
-                if (previousItem) {
-                    const index = todoList.items.indexOf(previousItem);
-                    todoList.items.splice(index + 1, 0, item!);
-                } else {
-                    todoList.items.unshift(item!);
+                if (entity) {
+                    const todoList = await this._getTodoList(entity);
+                    const item = todoList.items.find(candidate => candidate.uid === message.uid);
+                    if (item) {
+                        todoList.items = todoList.items.filter(candidate => candidate !== item);
+                        const previousItem = todoList.items.find(candidate => candidate.uid === message.previous_uid);
+                        if (previousItem) {
+                            todoList.items.splice(todoList.items.indexOf(previousItem) + 1, 0, item);
+                        } else {
+                            todoList.items.unshift(item);
+                        }
+                        await this._changed(todoList);
+                    }
                 }
-                this._storeTodolist(todoList);
-                this._publishUpdate(todoList);
+                this.server._sendResponse(ws, message.id);
             }
             return true;
         }
@@ -225,26 +443,7 @@ class TodoModule {
             const state = await this.adapter.getForeignStateAsync(ioBrokerId);
             if (state && state.val) {
                 try {
-                    todoList.items = JSON.parse(state.val as string);
-                    if (!todoList.items || !Array.isArray(todoList.items)) {
-                        todoList.items = [];
-                    }
-                    for (const item of todoList.items) {
-                        if (item.name && !item.summary) {
-                            item.summary = item.name;
-                            delete item.name;
-                        }
-                        if (item.id && !item.uid) {
-                            item.uid = item.id;
-                            delete item.id;
-                        }
-                        if (item.complete !== undefined && !item.status) {
-                            item.status = item.complete ? TodoItemStatus.Completed : TodoItemStatus.NeedsAction;
-                            delete item.complete;
-                        }
-                        item.due = item.due || null;
-                        item.description = item.description || null;
-                    }
+                    todoList.items = normalizeItems(JSON.parse(state.val as string));
                     (entity as unknown as BaseEntity).updateTimestamp(state, true);
                 } catch (e) {
                     this.adapter.log.warn(
@@ -258,6 +457,26 @@ class TodoModule {
     }
 
     /**
+     * The IDs of the items a service call names: the frontend sends IDs, an automation may send the texts.
+     *
+     * @param todoList - the list
+     * @param named - one ID or text, or several
+     */
+    private _uidsOf(todoList: TodoList, named: unknown): string[] {
+        const names = (Array.isArray(named) ? named : [named]).filter(name => typeof name === 'string');
+        const uids: string[] = [];
+        for (const name of names) {
+            const item =
+                todoList.items.find(candidate => candidate.uid === name) ||
+                todoList.items.find(candidate => candidate.summary === name);
+            if (item?.uid) {
+                uids.push(item.uid);
+            }
+        }
+        return uids;
+    }
+
+    /**
      * Process service call for todo module.
      *
      * @param ws - websocket connection (passed to server._sendResponse)
@@ -265,82 +484,59 @@ class TodoModule {
      */
     async processServiceCall(ws: unknown, data: Record<string, unknown>): Promise<boolean> {
         if (data.domain === 'todo') {
-            const serviceData = data.service_data as Record<string, unknown>;
-            const target = data.target as Record<string, string>;
-            if (data.service === 'add_item') {
-                const entity = this.entityData.entityId2Entity[target.entity_id];
-                if (entity) {
-                    const todoList = await this._getTodoList(entity);
-                    const item: TodoItem = {
-                        summary: serviceData.item as string,
-                        uid: crypto.randomUUID(),
-                        status: TodoItemStatus.NeedsAction,
-                        due: null,
-                        description: null,
-                    };
-                    todoList.items.push(item);
-                    entity.state = todoList.items.length;
-                    this._storeTodolist(todoList);
-                    this._publishUpdate(todoList);
-                    this.server._sendResponse(ws, data.id);
-                } else {
-                    this.adapter.log.warn(`Unknown todo entity: ${String(target.entity_id)}`);
-                }
-            } else if (data.service === 'update_item') {
-                const entity = this.entityData.entityId2Entity[target.entity_id];
-                if (entity) {
-                    const todoList = await this._getTodoList(entity);
-                    const item = todoList.items.find(item => item.uid === serviceData.item);
-                    if (item) {
-                        item.summary = (serviceData.rename as string) || item.summary;
-                        item.status = (serviceData.status as string) || item.status;
-                        item.due = (serviceData.due as string) || item.due;
-                        item.description = (serviceData.description as string) || item.description;
-                        this._storeTodolist(todoList);
-                        this._publishUpdate(todoList);
-                        this.server._sendResponse(ws, data.id);
-                    } else {
-                        this.adapter.log.warn(`Unknown todo item: ${String(serviceData.item)}`);
-                    }
-                } else {
-                    this.adapter.log.warn(`Unknown todo entity: ${String(target.entity_id)}`);
-                }
-            } else if (data.service === 'remove_item') {
-                const entity = this.entityData.entityId2Entity[target.entity_id];
-                if (entity) {
-                    const todoList = await this._getTodoList(entity);
-                    const itemsToRemove = serviceData.item as string[];
-                    todoList.items = todoList.items.filter(item => !itemsToRemove.includes(item.uid!));
-                    this._storeTodolist(todoList);
-                    this._publishUpdate(todoList);
-                    this.server._sendResponse(ws, data.id);
-                } else {
-                    this.adapter.log.warn(`Unknown todo entity: ${String(target.entity_id)}`);
-                }
-            } else if (data.service === 'remove_completed_items') {
-                const entity = this.entityData.entityId2Entity[target.entity_id];
-                if (entity) {
-                    const todoList = await this._getTodoList(entity);
-                    todoList.items = todoList.items.filter(item => item.status !== TodoItemStatus.Completed);
-                    this._storeTodolist(todoList);
-                    this._publishUpdate(todoList);
-                    this.server._sendResponse(ws, data.id);
-                } else {
-                    this.adapter.log.warn(`Unknown todo entity: ${String(target.entity_id)}`);
-                }
-            } else if (data.service === 'get_items') {
-                const entity = this.entityData.entityId2Entity[target.entity_id];
-                if (entity) {
-                    const todoList = await this._getTodoList(entity);
-                    const filterStati = (serviceData.status as string[]) || [TodoItemStatus.NeedsAction];
-                    const filteredItems = todoList.items.filter(item => filterStati.includes(item.status!));
-                    this.server._sendResponse(ws, data.id, filteredItems);
-                } else {
-                    this.adapter.log.warn(`Unknown todo entity: ${String(target.entity_id)}`);
-                }
-            } else {
+            const serviceData = (data.service_data || {}) as Record<string, unknown>;
+            const target = (data.target || {}) as Record<string, unknown>;
+            const named = target.entity_id ?? serviceData.entity_id;
+            const entityId = Array.isArray(named) ? named[0] : named;
+            const services = ['add_item', 'update_item', 'remove_item', 'remove_completed_items', 'get_items'];
+            if (!services.includes(data.service as string)) {
                 this.adapter.log.warn(`Unknown todo service: ${String(data.service)}`);
                 return false;
+            }
+            const entity = this._listEntity(entityId);
+            if (!entity) {
+                this.adapter.log.warn(`Unknown todo entity: ${String(entityId)}`);
+                return true;
+            }
+            const todoList = await this._getTodoList(entity);
+
+            if (data.service === 'add_item') {
+                await this.addItem(entity.entity_id, {
+                    summary: typeof serviceData.item === 'string' ? serviceData.item : '',
+                    due: dueOf(serviceData),
+                    description: typeof serviceData.description === 'string' ? serviceData.description : null,
+                });
+                this.server._sendResponse(ws, data.id);
+            } else if (data.service === 'update_item') {
+                const [uid] = this._uidsOf(todoList, serviceData.item);
+                if (uid) {
+                    await this.updateItem(entity.entity_id, uid, {
+                        summary: typeof serviceData.rename === 'string' ? serviceData.rename : undefined,
+                        status: typeof serviceData.status === 'string' ? serviceData.status : undefined,
+                        due: dueOf(serviceData),
+                        description:
+                            'description' in serviceData
+                                ? ((serviceData.description as string | null) ?? null)
+                                : undefined,
+                    });
+                    this.server._sendResponse(ws, data.id);
+                } else {
+                    this.adapter.log.warn(`Unknown todo item: ${String(serviceData.item)}`);
+                }
+            } else if (data.service === 'remove_item') {
+                await this.removeItems(entity.entity_id, this._uidsOf(todoList, serviceData.item));
+                this.server._sendResponse(ws, data.id);
+            } else if (data.service === 'remove_completed_items') {
+                const done = todoList.items.filter(item => item.status === TodoItemStatus.Completed);
+                await this.removeItems(
+                    entity.entity_id,
+                    done.map(item => item.uid!),
+                );
+                this.server._sendResponse(ws, data.id);
+            } else {
+                const filterStati = (serviceData.status as string[]) || [TodoItemStatus.NeedsAction];
+                const filteredItems = todoList.items.filter(item => filterStati.includes(item.status!));
+                this.server._sendResponse(ws, data.id, filteredItems);
             }
             return true;
         }
@@ -359,26 +555,25 @@ class TodoModule {
             for (const entity of entities) {
                 if (entity.context.type === 'todo') {
                     if (id === entity.context.STATE.getId || id === entity.context.STATE.setId) {
+                        // only what somebody else wrote: this module acknowledges what it stores
                         if (!state || !state.ack) {
                             let items: TodoItem[] = [];
                             try {
                                 if (state && state.val) {
-                                    items = JSON.parse(state.val as string);
+                                    items = normalizeItems(JSON.parse(state.val as string));
                                 }
                             } catch (e) {
                                 this.adapter.log.warn(
                                     `Cannot parse todo items of ${id}: ${String(state?.val)}, ${String(e)}`,
                                 );
                             }
-                            entity.state = items.length;
-                            const todoList = this.todoListCache[entity.entity_id] || {
-                                ioBrokerId: id,
-                                items,
-                                entity,
-                            };
+                            let todoList = this.todoListCache[entity.entity_id];
+                            if (!todoList) {
+                                todoList = { ioBrokerId: id, items, entity };
+                                this.todoListCache[entity.entity_id] = todoList;
+                            }
                             todoList.items = items;
-                            this._publishUpdate(this.todoListCache[entity.entity_id]);
-                            this._storeTodolist(todoList);
+                            void this._changed(todoList);
                         }
                     }
                 }
@@ -405,7 +600,7 @@ class TodoModule {
         TodoEntity.augment(entity as unknown as BaseEntity);
 
         const todoList = await this._getTodoList(entity);
-        entity.state = String(todoList.items.length);
+        entity.state = String(countOpenItems(todoList.items));
 
         return [entity];
     }
@@ -414,12 +609,12 @@ class TodoModule {
      * Initialize the module.
      */
     async init(): Promise<void> {
-        const entityShoppingList = this.entityData.entityId2Entity['todo.shoppinglist'];
+        const entityShoppingList = this.entityData.entityId2Entity[TodoModule.SHOPPING_LIST];
         if (!entityShoppingList) {
             const iobObj = await this.adapter.getObjectAsync('control.shopping_list');
-            const entity = new TodoEntity('Shopping List', iobObj, 'todo.shoppinglist');
+            const entity = new TodoEntity('Shopping List', iobObj, TodoModule.SHOPPING_LIST);
             const todoList = await this._getTodoList(entity as unknown as EntityLike);
-            entity.state = String(todoList.items.length);
+            entity.state = String(countOpenItems(todoList.items));
             this.entityData.entities.push(entity as unknown as EntityLike);
             this.entityData.entityId2Entity[entity.entity_id] = entity as unknown as EntityLike;
             this.entityData.iobID2entity[iobObj!._id] = [entity as unknown as EntityLike];

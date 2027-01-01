@@ -20,7 +20,7 @@ import * as converterDeviceTracker from './converters/deviceTracker';
 import * as converterZone from './converters/zone';
 import { buildManualViaConverter, syntheticControlStates } from './converters/syntheticControl';
 import { applyCustomAttributes, collectCustomAttributes } from './converters/manualStates';
-import { cardsVersion, detectCardVersion, staticCardUrl, stripCardsVersion } from './cards';
+import { cardsVersion, detectCardVersion, extraModuleScript, staticCardUrl, stripCardsVersion } from './cards';
 import { stateToResponse } from './stateResponse';
 import { toCurrencyCode } from './currency';
 import { normalizeStates } from './statesMap';
@@ -60,6 +60,25 @@ import PANELS from './panels';
 import TemplateModule from './modules/template';
 import ConditionModule from './modules/condition';
 import CompatModule from './modules/compat';
+import SystemHealthModule from './modules/systemHealth';
+import {
+    type AuthSession,
+    type AuthSessions,
+    TIMEOUT_PASSWORD_ENTER,
+    addAccessToken,
+    findSessionByAccessToken,
+    findSessionByRefreshToken,
+    isSessionAlive,
+    passwordFingerprint,
+    removeExpiredSessions,
+    sessionsToEndForUser,
+    touchSession,
+} from './authSessions';
+import { panelsForUser, requiresAdmin } from './adminCommands';
+import { FORGOT_PASSWORD_PATH, forgotPasswordPage } from './forgotPassword';
+import { collectHealth, type HealthFinding } from './health';
+import type { ListContext } from './listApi';
+import { OwnWrites } from './ownWrites';
 import MediaSourceModule from './modules/mediaSource';
 import SearchModule from './modules/search';
 import ImageModule from './modules/image';
@@ -88,6 +107,7 @@ type Modules = {
     template: InstanceType<typeof TemplateModule>;
     condition: InstanceType<typeof ConditionModule>;
     compat: InstanceType<typeof CompatModule>;
+    systemHealth: InstanceType<typeof SystemHealthModule>;
     mediaSource: InstanceType<typeof MediaSourceModule>;
     search: InstanceType<typeof SearchModule>;
     image: InstanceType<typeof ImageModule>;
@@ -129,7 +149,6 @@ const CONVERTIBLE_UNITS: Record<string, string[]> = {
     distance: ['km', 'm', 'cm', 'mm', 'mi', 'yd', 'in', 'ft', 'nmi'],
 };
 
-const TIMEOUT_PASSWORD_ENTER = 180000; // 3 min
 const TIMEOUT_AUTH_CODE = 10000; // 10sec
 const ROOT_DIR = '../../hass_frontend';
 
@@ -253,6 +272,8 @@ class WebServer {
     systemConfig: any;
 
     private _lovelaceConfig: any;
+    /** the writes of the main dashboard config whose change of the object has not come back yet */
+    private readonly _ownConfigWrites = new OwnWrites();
 
     private _ressourceConfig: any[];
     /** file name below `cards/` -> its modification time, filled by `_listFiles()` */
@@ -271,7 +292,9 @@ class WebServer {
 
     private _app: any;
 
-    private _auth_flows: any;
+    private _auth_flows: AuthSessions;
+    /** a session was used since the sessions were stored the last time */
+    private _authDirty = false;
 
     private _objectData: {
         objects: Record<string, any>;
@@ -301,6 +324,8 @@ class WebServer {
     private _clearInterval: ioBroker.Interval | null | undefined;
     private _sunInterval: ioBroker.Interval | null | undefined;
     private _sunLocationWarned: boolean | undefined;
+    /** the entities are read and the server answers */
+    private _ready = false;
     private _updateTimer: ioBroker.Timeout | null | undefined;
 
     /**
@@ -369,6 +394,7 @@ class WebServer {
                     this._flatJSON(this._lovelaceConfig ? this._lovelaceConfig.views : {}, entities);
                     return entities;
                 },
+                resolveUser: (ws: any) => this._modules.person.getUserIDFromName(ws?.__auth?.username),
             }),
             notifications: new PersistentNotifications({
                 adapter: this.adapter,
@@ -397,6 +423,7 @@ class WebServer {
                 adapter: this.adapter,
                 entityData,
                 sendResponse: (ws: unknown, id: unknown, result: unknown) => this._sendResponse(ws, id, result),
+                getObject: (id: string) => this._objectData.objects[id],
             }),
             areaRegistry: new AreaRegistryModule({
                 adapter: this.adapter,
@@ -441,6 +468,11 @@ class WebServer {
             compat: new CompatModule({
                 sendResponse: (ws: unknown, id: unknown, result?: unknown) => this._sendResponse(ws, id, result),
             }),
+            systemHealth: new SystemHealthModule({
+                adapter: this.adapter,
+                isAdmin: async (ws: unknown) => (await this._getCurrentUser(ws)).is_admin,
+                getEntityCount: () => entityData.entities.length,
+            }),
             mediaSource: new MediaSourceModule({
                 adapter: this.adapter,
                 sendResponse: (ws: unknown, id: unknown, result?: unknown) => this._sendResponse(ws, id, result),
@@ -473,12 +505,7 @@ class WebServer {
                         !entityData.entityIconUrls.includes(url)
                     ) {
                         if (accessToken) {
-                            const now = Date.now();
-                            const flowId = Object.keys(this._auth_flows).find(
-                                fId =>
-                                    this._auth_flows[fId].access_token === accessToken &&
-                                    now - this._auth_flows[fId].ts < this._auth_flows[fId].auth_ttl,
-                            );
+                            const flowId = findSessionByAccessToken(this._auth_flows, accessToken, Date.now());
                             if (!flowId) {
                                 throw new Error('Invalid token!');
                             }
@@ -568,6 +595,7 @@ class WebServer {
                 }
                 // keep the synthetic sun.sun entity (elevation/azimuth/next_*) up to date
                 this._sunInterval = this.adapter.setInterval(() => this._updateSunEntity(), 60000);
+                this._ready = true;
                 this.adapter.setState('info.readyForClients', true, true);
                 this.log.debug('Initialization done.');
             })
@@ -612,25 +640,14 @@ class WebServer {
      * Remove auth sessions that expired.
      */
     clearAuth() {
-        const now = Date.now();
-        let changed = false;
-        Object.keys(this._auth_flows).forEach(flowId => {
-            const flow = this._auth_flows[flowId];
-            if (flow.auth_ttl) {
-                if (now - flow.ts > flow.auth_ttl) {
-                    this.log.debug(`Deleted old flowId ${flow.username} ${flowId}`);
-                    delete this._auth_flows[flowId];
-                    changed = true;
-                }
-            } else {
-                if (now - flow.ts > TIMEOUT_PASSWORD_ENTER) {
-                    this.log.debug(`Deleted old flowId (no password) ${flowId}`);
-                    delete this._auth_flows[flowId];
-                    changed = true;
-                }
-            }
-        });
-        changed && this._saveAuth();
+        const removed = removeExpiredSessions(this._auth_flows, Date.now());
+        if (removed.length) {
+            this.log.debug(`Removed ${removed.length} expired session(s) or login form(s).`);
+        }
+        if (removed.length || this._authDirty) {
+            this._authDirty = false;
+            this._saveAuth();
+        }
     }
 
     /**
@@ -1066,6 +1083,10 @@ class WebServer {
             this.log.warn('Invalid service call. Make sure service looks like domain.service_name');
             return;
         }
+        // The data is optional: `hass.callService(domain, service, undefined, target)` sends none.
+        if (!data.service_data || typeof data.service_data !== 'object') {
+            data.service_data = {};
+        }
 
         if (data.domain === 'system_log' && data.service === 'write') {
             this.log.info(`Log from UI ${data.service_data.message}`);
@@ -1137,7 +1158,10 @@ class WebServer {
                 if (state) {
                     await this.onStateChange(entity.context.STATE.getId, state);
                 } else {
-                    entity.state = 'unknown';
+                    // a to-do list whose state has no value yet is an empty list: its module counted 0
+                    if (entity.context.type !== 'todo') {
+                        entity.state = 'unknown';
+                    }
                     entity.last_changed = Date.now() / 1000;
                     entity.last_updated = entity.last_changed;
                 }
@@ -2019,7 +2043,7 @@ class WebServer {
                 // reload, because Lovelace resources are only loaded on dashboard panels.
                 // The module self-inits behind a `window.browser_mod` guard, so the extra import
                 // on dashboard pages is a harmless no-op (cached by URL).
-                nLines.push(`<script type="module">import('${staticCardUrl('browser_mod.js')}');</script>`);
+                nLines.push(extraModuleScript(staticCardUrl('browser_mod.js'), Number(VERSION.replace(/\D/g, ''))));
                 //deprecated.
                 //nLines.push('<script>\n' + fs.readFileSync(__dirname + '/../assets/index.js').toString('utf-8') + hideScript.join('\n') + '\n</script>');
             }
@@ -2144,6 +2168,8 @@ class WebServer {
                 'energy',
                 'notify.html5',
                 'logbook',
+                // the dialog "System information" (Settings -> Repairs) only asks with this
+                'system_health',
             ],
             // example: -> seems to be much more complex. hm.
             // ["default_config", "input_number", "device_automation", "homeassistant_alerts", "api", "script", "trace", "image_upload", "light", "stream", "application_credentials", "tts.google_translate", "number", "network", "switch.dlink", "yamaha_musiccast", "zone", "ssdp", "dhcp", "radio_browser", "websocket_api", "sensor.energy", "scene.homeassistant", "auth", "sun", "switch", "analytics", "select", "cloud", "frontend", "logger", "my", "switch_as_x", "lovelace", "media_player", "mobile_app", "person", "backup", "intent", "input_select", "dlink", "hardware", "repairs", "webhook", "notify.mobile_app", "input_boolean", "tts", "weather.met", "sensor.ondilo_ico", "switch.yamaha_musiccast", "scene", "file_upload", "sensor.sun", "input_datetime", "light.switch_as_x", "met", "homeassistant", "stt", "map", "timer", "automation", "search", "http", "persistent_notification", "logbook", "system_log", "accuweather", "input_text", "number.yamaha_musiccast", "media_player.yamaha_musiccast", "sensor", "ondilo_ico", "conversation", "energy", "input_button", "bluetooth", "sensor.accuweather", "blueprint", "schedule", "tag", "system_health", "zeroconf", "weather", "recorder", "assist_pipeline", "onboarding", "counter", "notify", "diagnostics", "select.yamaha_musiccast", "history", "media_source", "config", "weather.accuweather", "usb"],
@@ -2195,6 +2221,31 @@ class WebServer {
     }
 
     /**
+     * Internal: what the adapter reports to the system health of admin (`getHealth` in main.ts): a dashboard
+     * that shows an entity which does not exist, a history instance that is gone or disabled.
+     *
+     * @returns the findings, see src/lib/health.ts
+     */
+    getHealth(): Promise<HealthFinding[]> {
+        const dashboards = [
+            {
+                id: 'lovelace',
+                name: this._modules.dashboard.mainDashboardName(),
+                config: this._lovelaceConfig || { views: [] },
+            },
+            // the config of a dashboard that was deleted is still stored, but nobody sees it
+            ...this._modules.dashboard.listConfigs().filter((dashboard: { deleted?: boolean }) => !dashboard.deleted),
+        ];
+        return collectHealth({
+            ready: this._ready,
+            entityIds: entityData.entities.map((entity: { entity_id: string }) => entity.entity_id),
+            dashboards,
+            history: this.adapter.config.history,
+            getObject: id => this.adapter.getForeignObjectAsync(id),
+        });
+    }
+
+    /**
      * Internal: every dashboard with its url_path, the main one (`lovelace`) first. The `url_path` is what
      * the frontend and the `*DashboardConfig` messages address a dashboard with. Used by the agent API.
      *
@@ -2230,6 +2281,24 @@ class WebServer {
             const roomName = utils.getEnumName(room, this.lang);
             return { ...screen, ...(roomName ? { room: roomName } : {}) };
         });
+    }
+
+    /**
+     * Internal: the to-do lists of the frontend for the `list` family of the shared catalog of sendTo commands.
+     * A change is stored before it is answered, and every open browser shows it at once.
+     *
+     * @returns what `src/lib/listApi.ts` needs from the todo module
+     */
+    listContext(): ListContext {
+        const todo = this._modules.todo;
+        return {
+            lists: () => todo.listLists(),
+            defaultList: TodoModule.SHOPPING_LIST,
+            items: list => todo.getItems(list),
+            add: (list, item) => todo.addItem(list, item, true),
+            update: (list, uid, changes) => todo.updateItem(list, uid, changes, true),
+            remove: (list, uids) => todo.removeItems(list, uids, true),
+        };
     }
 
     /**
@@ -2296,16 +2365,12 @@ class WebServer {
      * @param urlPath - the url_path of the dashboard, `lovelace` / undefined for the main one
      */
     async setDashboardConfig(config: unknown, urlPath?: string): Promise<void> {
+        // The main config is in the local copy when this returns (see _setLayoutConfig), so a caller that
+        // writes the config and reads it back right away (an agent doing read - change - write) gets it.
         await this._setLayoutConfig(config, urlPath);
         if (urlPath && urlPath !== 'lovelace') {
             // A dashboard config is only stored, so tell the open browsers about it here.
             this._sendUpdate('lovelace_updated');
-        } else {
-            // _setLayoutConfig writes the main config as an object and returns before the write is
-            // through; the local copy is only refreshed when the object-change event arrives. Set it
-            // here, so a caller that writes the config and reads it back right away (an agent doing
-            // read - change - write) does not get the old one.
-            this._lovelaceConfig = config;
         }
     }
 
@@ -2481,11 +2546,8 @@ class WebServer {
         const now = Date.now();
         this.log.debug(`[Auth] ${JSON.stringify(req.body)}`);
         if (req.body.action === 'revoke') {
-            const flowId = Object.keys(this._auth_flows).find(
-                flowId => this._auth_flows[flowId].refresh_token === req.body.refresh_token,
-            );
-            if (flowId) {
-                delete this._auth_flows[flowId];
+            // the logout of older frontends and of other clients; the frontend itself posts to /auth/revoke
+            if (this._revokeSession(req.body.token || req.body.refresh_token)) {
                 res.status(200).json({ result: 'revoked' });
             } else {
                 res.status(404).json({ result: 'not exists' });
@@ -2513,18 +2575,15 @@ class WebServer {
             } else {
                 generateRandomToken((_err, access_token) => {
                     generateRandomToken((_err, refresh_token) => {
-                        this.log.debug(`generate new access token ${JSON.stringify(req.body)}`);
-
                         const flow = this._auth_flows[flowId];
-                        //access_token: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiI5Yjc5Y2Q2OTZmN2U0ZDc2OTg1NGU4NGQ3YmY4NzNlMyIsImlhdCI6MTU1ODAwOTE1MywiZXhwIjoxNTU4MDEwOTUzfQ.QL9qA0QeOxfMoxPUfxH1kEZDGnDNlSHbQeMF8z2xLw0',
-                        flow.access_token = access_token;
+                        // the code is good for one exchange
+                        delete flow.auth_code;
                         flow.refresh_token = refresh_token;
-                        flow.auth_ttl = this.config.ttl * 1000;
-                        flow.ts = now;
+                        addAccessToken(flow, access_token!, this._accessTokenTtl(), now);
 
                         res.json({
                             access_token: flow.access_token,
-                            expires_in: Math.round(flow.auth_ttl / 1000),
+                            expires_in: Math.round(this._accessTokenTtl() / 1000),
                             refresh_token: flow.refresh_token,
                             token_type: 'Bearer',
                         });
@@ -2533,35 +2592,123 @@ class WebServer {
                 });
             }
         } else if (req.body.grant_type === 'refresh_token') {
-            const flowId = Object.keys(this._auth_flows).find(
-                flowId =>
-                    this._auth_flows[flowId].refresh_token === req.body.refresh_token &&
-                    now - this._auth_flows[flowId].ts < this._auth_flows[flowId].auth_ttl,
-            );
+            // The browser asks for a new access token once the old one ran out. The refresh token stays
+            // the same: the frontend keeps the one of the login and ignores any other.
+            const flowId = findSessionByRefreshToken(this._auth_flows, req.body.refresh_token, now);
+            const refuse = (): void => {
+                // 400 is what tells the frontend that the login is over (it then shows the login page)
+                res.status(400).json({ error: 'invalid_grant', error_description: 'Login expired' });
+            };
             if (!flowId) {
-                res.status(200).json({ errors: { abort: 'login_expired' } });
-            } else {
-                generateRandomToken((_err, access_token) => {
-                    generateRandomToken((_err, refresh_token) => {
-                        this.log.debug(`generate access token${JSON.stringify(req.body)}`);
-
-                        const flow = this._auth_flows[flowId];
-                        //access_token: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiI5Yjc5Y2Q2OTZmN2U0ZDc2OTg1NGU4NGQ3YmY4NzNlMyIsImlhdCI6MTU1ODAwOTE1MywiZXhwIjoxNTU4MDEwOTUzfQ.QL9qA0QeOxfMoxPUfxH1kEZDGnDNlSHbQeMF8z2xLw0',
-                        flow.access_token = access_token;
-                        flow.refresh_token = refresh_token;
-                        flow.auth_ttl = this.config.ttl * 1000;
-                        flow.ts = now;
-
-                        res.json({
-                            access_token: flow.access_token,
-                            expires_in: Math.round(flow.auth_ttl / 1000),
-                            refresh_token: flow.refresh_token,
-                            token_type: 'Bearer',
-                        });
-                        this._saveAuth();
-                    });
-                });
+                refuse();
+                return;
             }
+            void this._sessionUserChanged(this._auth_flows[flowId]).then(changed => {
+                if (changed) {
+                    this.log.info(`Login of ${this._auth_flows[flowId]?.username} ended: user or password changed.`);
+                    this._endSession(flowId);
+                    refuse();
+                    return;
+                }
+                generateRandomToken((_err, access_token) => {
+                    const flow = this._auth_flows[flowId];
+                    if (!flow) {
+                        // logged out in the meantime
+                        refuse();
+                        return;
+                    }
+                    addAccessToken(flow, access_token!, this._accessTokenTtl(), Date.now());
+                    res.json({
+                        access_token: flow.access_token,
+                        expires_in: Math.round(this._accessTokenTtl() / 1000),
+                        token_type: 'Bearer',
+                    });
+                    this._saveAuth();
+                });
+            });
+        }
+    }
+
+    /**
+     * How long an access token is good, from the setting "ttl" (seconds, at least a minute).
+     *
+     * @returns lifetime in ms
+     */
+    _accessTokenTtl(): number {
+        const seconds = Number(this.config.ttl);
+        return (Number.isFinite(seconds) && seconds >= 60 ? seconds : 3600) * 1000;
+    }
+
+    /**
+     * Whether the user of a session is gone, disabled or has another password than at the login.
+     *
+     * @param session the session
+     * @returns true if the session must not go on
+     */
+    async _sessionUserChanged(session: AuthSession | undefined): Promise<boolean> {
+        if (!session?.username) {
+            return true;
+        }
+        try {
+            const user = await this.adapter.getForeignObjectAsync(this._sessionUserId(session));
+            return sessionsToEndForUser({ session }, () => true, user).length > 0;
+        } catch (e: any) {
+            // not being able to ask is no reason to throw everybody out
+            this.log.warn(`Cannot check the user of a login: ${e?.message || e}`);
+            return false;
+        }
+    }
+
+    /**
+     * The ioBroker user of a session.
+     *
+     * @param session the session
+     * @returns id of the user object
+     */
+    _sessionUserId(session: AuthSession): string {
+        // a session of an older adapter version only knows the name
+        session.user_id ||= this._modules.person.getUserIDFromName(session.username);
+        return session.user_id;
+    }
+
+    /**
+     * End a session: its tokens are no longer accepted and its open connections are closed.
+     *
+     * @param flowId id of the session
+     */
+    _endSession(flowId: string): void {
+        if (!this._auth_flows[flowId]) {
+            return;
+        }
+        delete this._auth_flows[flowId];
+        this._saveAuth();
+        // a connection holds the session object itself, so it would go on working: close the ones of this login
+        this._wss?.clients.forEach((client: any) => {
+            if (client.__auth?.flowId === flowId) {
+                client.close();
+            }
+        });
+    }
+
+    /**
+     * A user object changed: the logins of a user that was deleted or disabled, or whose password is a
+     * new one, end at once.
+     *
+     * @param id id of the user object
+     * @param obj the user object, null if it was deleted
+     */
+    _onUserChange(id: string, obj: any): void {
+        if (this.config.auth === false) {
+            return;
+        }
+        const ended = sessionsToEndForUser(
+            this._auth_flows,
+            session => !!session.username && this._sessionUserId(session) === id,
+            obj,
+        );
+        if (ended.length) {
+            this.log.info(`${ended.length} login(s) of ${id} ended: user or password changed.`);
+            ended.forEach(flowId => this._endSession(flowId));
         }
     }
 
@@ -2657,6 +2804,21 @@ class WebServer {
     }
 
     /**
+     * End a session (logout): its tokens are no longer accepted and its open connections are closed.
+     *
+     * @param token the refresh token of the session
+     * @returns whether there was such a session
+     */
+    _revokeSession(token: unknown): boolean {
+        const flowId = findSessionByRefreshToken(this._auth_flows, token);
+        if (!flowId) {
+            return false;
+        }
+        this._endSession(flowId);
+        return true;
+    }
+
+    /**
      * Initialize the webserver (i.e., setup routes and stuff)
      */
     _init() {
@@ -2683,6 +2845,11 @@ class WebServer {
             res.send(this._renderAuthorize());
         });
 
+        // "Forgot password?" of the login page leads here (npm run rename): what to do in ioBroker
+        this._app.get(FORGOT_PASSWORD_PATH, (req: any, res: any) => {
+            res.type('html').send(forgotPasswordPage(req.headers['accept-language']));
+        });
+
         this._app.use('/auth/providers', (req: any, res: any) => {
             res.json({
                 providers: [
@@ -2690,7 +2857,7 @@ class WebServer {
                         id: null,
                         name: 'ioBroker Local',
                         type: 'iobroker',
-                        users: this.config.showUsersOnLoginScreen ? this._modules.person.getShorList() : undefined,
+                        // no list of users: this is asked before anybody logged in
                     },
                 ],
             });
@@ -2752,17 +2919,35 @@ class WebServer {
 
                     if (result) {
                         generateRandomToken((_err, auth_code) => {
-                            this._auth_flows[req.params.id].auth_code = auth_code;
-                            this._auth_flows[req.params.id].client_id = s.client_id;
-                            this._auth_flows[req.params.id].username = s.username;
-                            this._auth_flows[req.params.id].ts = Date.now();
+                            const flow = this._auth_flows[req.params.id];
+                            if (!flow) {
+                                // the form was given up while the password was checked
+                                res.status(200).json({ abort: { reason: 'login_expired' } });
+                                return;
+                            }
+                            flow.auth_code = auth_code;
+                            flow.client_id = s.client_id;
+                            flow.username = s.username;
+                            flow.user_id = this._modules.person.getUserIDFromName(s.username);
+                            flow.ts = Date.now();
 
                             ourResult.result = auth_code;
                             ourResult.title = 'ioBroker Local';
                             ourResult.type = 'create_entry';
 
-                            this._saveAuth();
-                            res.status(200).json(ourResult);
+                            // what the password was at the login, so a new password ends the session
+                            void this.adapter
+                                .getForeignObjectAsync(flow.user_id)
+                                .then(
+                                    (user: any) => {
+                                        flow.password = passwordFingerprint(user?.common?.password);
+                                    },
+                                    () => {},
+                                )
+                                .then(() => {
+                                    this._saveAuth();
+                                    res.status(200).json(ourResult);
+                                });
                         });
                     } else {
                         ourResult.errors = { base: 'invalid_auth' };
@@ -2782,12 +2967,27 @@ class WebServer {
 
         this._app.post('/auth/token', cpUpload, (req: any, res: any) => this.onAuth(req, res));
 
+        // Logout of the frontend: a form with the refresh token as `token`. Like Home Assistant this always
+        // answers 200. Without this route a logout only forgot the tokens in the browser, and the session
+        // stayed valid on the server until it timed out.
+        this._app.post('/auth/revoke', cpUpload, (req: any, res: any) => {
+            this._revokeSession(req.body?.token);
+            res.status(200).json({});
+        });
+
         /*const token = this._app.oauth.token();
         this._app.post('/auth/token', (req,res,next) => {
             token(req,res,next);
         });*/
 
-        const pagesWithAuth = [/^\/adapter\//, /^\/state\//, /^\/api\/history\//, /^\/api\/calendars\//];
+        // /api/image/upload: the frontend sends its token; without the check anybody could fill the storage
+        const pagesWithAuth = [
+            /^\/adapter\//,
+            /^\/state\//,
+            /^\/api\/history\//,
+            /^\/api\/calendars\//,
+            /^\/api\/image\/upload/,
+        ];
 
         this._app.use((req: any, res: any, next: any) => {
             if (req.url.includes('authorize.html')) {
@@ -2802,20 +3002,15 @@ class WebServer {
                             : ''; // "'Bearer '.length
                         access_token = access_token || req.query.token;
                         if (!access_token) {
-                            this.log.warn('Auth token not found! Close connection.');
-                            res.status(200).json({ abort: { reason: 'login_expired' } });
+                            this.log.debug(`No token for ${req.url}.`);
+                            res.status(401).json({ abort: { reason: 'login_expired' } });
                             return;
                         } else {
-                            const now = Date.now();
-                            const flowId = Object.keys(this._auth_flows).find(
-                                _flowId =>
-                                    this._auth_flows[_flowId].access_token === access_token &&
-                                    now - this._auth_flows[_flowId].ts < this._auth_flows[_flowId].auth_ttl,
-                            );
+                            const flowId = findSessionByAccessToken(this._auth_flows, access_token, Date.now());
 
                             if (!flowId) {
-                                this.log.warn('Auth token is expired!');
-                                res.status(200).json({ abort: { reason: 'login_expired' } });
+                                this.log.debug(`Token for ${req.url} is unknown or ran out.`);
+                                res.status(401).json({ abort: { reason: 'login_expired' } });
                                 return;
                             } else {
                                 req._user = this._auth_flows[flowId].username;
@@ -2914,6 +3109,15 @@ class WebServer {
                     res,
                     path.join(__dirname, '../../assets/icons'),
                     req.url.replace(/.*\/static\/icons\//, ''),
+                    `public, max-age=${staticOptions.maxAge}`,
+                );
+            } else if (req.url.includes('/static/images/home-assistant-logo-loading.svg')) {
+                // the launch screen shows the logo of ioBroker, not the one the frontend brings
+                this._sendStaticFile(
+                    req,
+                    res,
+                    path.join(__dirname, '../../assets/images'),
+                    'logo-loading.svg',
                     `public, max-age=${staticOptions.maxAge}`,
                 );
             } else if (req.url.includes('/images/')) {
@@ -3033,8 +3237,14 @@ class WebServer {
             await this._modules.mapTiles.serveGlyphs(req, res);
         });
 
-        this._app.get('/api/history/period/:start', async (req: any, res: any) => {
-            void this._modules.history.processRequest(req, res);
+        this._app.get('/api/history/period/:start', (req: any, res: any) => {
+            // a request that fails must not end the adapter (an unhandled rejection does)
+            this._modules.history.processRequest(req, res).catch((err: unknown) => {
+                this.log.warn(`History request ${req.url} failed: ${String(err)}`);
+                if (!res.headersSent) {
+                    res.status(500).json({ message: 'History request failed' });
+                }
+            });
         });
         this._app.get('/api/camera_proxy_stream/:entity_id', async (req: any, res: any) => {
             await this._modules.image.replyWithImage(req, res);
@@ -3209,14 +3419,41 @@ class WebServer {
         if (urlPath && urlPath !== 'lovelace') {
             await this._modules.dashboard.storeConfig(urlPath, config);
         } else {
-            this.adapter.getObject('configuration', (err: any, obj: any) => {
-                if (JSON.stringify(obj.native) !== JSON.stringify(config)) {
-                    obj.native = config;
-                    this.adapter.setObject('configuration', obj, (err: any) => {
-                        err && this.log.error(`Cannot save config: ${err}`);
-                        this._sendUpdate('lovelace_updated');
+            // The write is stored a moment later, and the change of the object comes back after that. The
+            // local copy has the config from now on, and the write is remembered until its change arrived:
+            // the change of an older write must not bring its config back (see OwnWrites, onObjectChange).
+            this._lovelaceConfig = config;
+            const write = this._ownConfigWrites.begin(config);
+            // No change will come for this write. If nothing else of ours is on its way, the object is the
+            // truth again - after a write that failed it is not what the local copy has.
+            const noChangeToCome = (reload: boolean): void => {
+                if (this._ownConfigWrites.cancel(write) && reload) {
+                    this.adapter.getObject('configuration', (_err: any, stored: any) => {
+                        if (stored && this._ownConfigWrites.arrived(stored.native)) {
+                            this._lovelaceConfig = stored.native;
+                        }
                     });
                 }
+            };
+            this.adapter.getObject('configuration', (err: any, obj: any) => {
+                if (err || !obj) {
+                    this.log.error(`Cannot save config: ${err || 'the object "configuration" does not exist'}`);
+                    noChangeToCome(true);
+                    return;
+                }
+                if (JSON.stringify(obj.native) === JSON.stringify(config)) {
+                    // stored already: nothing is written, so nothing comes back
+                    noChangeToCome(false);
+                    return;
+                }
+                obj.native = config;
+                this.adapter.setObject('configuration', obj, (err: any) => {
+                    if (err) {
+                        this.log.error(`Cannot save config: ${err}`);
+                        noChangeToCome(true);
+                    }
+                    this._sendUpdate('lovelace_updated');
+                });
             });
         }
     }
@@ -3311,6 +3548,27 @@ class WebServer {
     }
 
     /**
+     * Whether the user of a connection is an administrator. Asked for every command that needs it, so
+     * the answer is kept for a short time.
+     *
+     * @param ws websocket connection
+     * @returns true for an administrator
+     */
+    async _isAdmin(ws: any): Promise<boolean> {
+        const now = Date.now();
+        if (!ws.__isAdmin || now - ws.__isAdmin.ts > 30000) {
+            let value = false;
+            try {
+                value = !!(await this._getCurrentUser(ws)).is_admin;
+            } catch (e: any) {
+                this.log.warn(`Cannot tell whether the user is an administrator: ${e?.message || e}`);
+            }
+            ws.__isAdmin = { value, ts: now };
+        }
+        return ws.__isAdmin.value;
+    }
+
+    /**
      * From websocket connection get the username and create HASS user object.
      *
      * @param ws websocket connection
@@ -3366,15 +3624,19 @@ class WebServer {
      * Read translations from the filesystem.
      *
      * @param lang language to read the translations in
+     * @param category the kind of translations the frontend asks for, e.g. `system_health`
      * @returns translations as object
      */
-    _getTranslations(lang: any) {
+    _getTranslations(lang: any, category?: unknown) {
+        // the rows of the dialog "System information" are named by the module that fills them
+        const own = category === 'system_health' ? this._modules.systemHealth.getTranslations(lang) : undefined;
         //TODO: why does this only return de?? :-( Is this used at all?
         if (!lang || !['de', 'en', 'ru'].includes(lang)) {
             lang = 'en';
         }
+        const resources = require(`../../lib/translations/${lang}.json`);
         return {
-            resources: require(`../../lib/translations/${lang}.json`),
+            resources: own ? { ...resources, ...own } : resources,
         };
     }
 
@@ -3476,7 +3738,7 @@ class WebServer {
         }
 
         //connection is up, let's add a simple event
-        ws.on('message', async (message: any, isBinary: boolean) => {
+        const onMessage = async (message: any, isBinary: boolean): Promise<void> => {
             //this.log.debug('PRO-debug: ws message received');
             // The only binary messages are the microphone of a voice request, see ConversationModule.
             if (isBinary) {
@@ -3520,11 +3782,7 @@ class WebServer {
                     return ws.send(JSON.stringify({ type: 'auth_ok', ha_version: VERSION }));
                 }
 
-                const flowId = Object.keys(this._auth_flows).find(
-                    flowId =>
-                        this._auth_flows[flowId].access_token === message.access_token &&
-                        now - this._auth_flows[flowId].ts < this._auth_flows[flowId].auth_ttl,
-                );
+                const flowId = findSessionByAccessToken(this._auth_flows, message.access_token, now);
                 if (!flowId) {
                     this.log.warn(`HASS auth_invalid: ${message.access_token}`);
                     ws.send(JSON.stringify({ type: 'auth_invalid', message: 'Invalid access token or password' }));
@@ -3532,6 +3790,7 @@ class WebServer {
                 } else {
                     ws.__auth = this._auth_flows[flowId];
                     ws.__auth.flowId = flowId;
+                    this._authDirty = touchSession(ws.__auth, now) || this._authDirty;
                     ws.send(JSON.stringify({ type: 'auth_ok', ha_version: VERSION }));
                 }
                 return;
@@ -3544,12 +3803,31 @@ class WebServer {
                     ws.send(JSON.stringify({ type: 'auth_invalid', message: 'Invalid access token or password' }));
                     ws.close();
                     return;
-                } else if (now - ws.__auth.ts > ws.__auth.auth_ttl) {
-                    this.log.warn('Auth token is expired! Close connection.');
+                } else if (this._auth_flows[ws.__auth.flowId] !== ws.__auth || !isSessionAlive(ws.__auth, now)) {
+                    // The connection lives as long as its login, as in Home Assistant, not as long as the
+                    // access token it was opened with: the frontend only renews a token when it needs one.
+                    this.log.info(`Login of ${ws.__auth.username} is over. Close connection.`);
                     ws.send(JSON.stringify({ type: 'auth_invalid', result: false, ha_version: VERSION }));
                     ws.close();
                     return;
                 }
+                // a dashboard that is in use keeps its login
+                this._authDirty = touchSession(ws.__auth, now) || this._authDirty;
+            }
+
+            // The frontend hides the settings from a user who is no administrator, but every user has
+            // this connection: what changes the configuration is refused here.
+            if (requiresAdmin(message.type) && !(await this._isAdmin(ws))) {
+                this.log.warn(`${message.type} refused: ${ws.__auth?.username || 'the user'} is no administrator.`);
+                ws.send(
+                    JSON.stringify({
+                        id: message.id,
+                        type: 'result',
+                        success: false,
+                        error: { code: 'unauthorized', message: 'Unauthorized' },
+                    }),
+                );
+                return;
             }
 
             if (message.type === 'subscribe_events') {
@@ -3631,7 +3909,8 @@ class WebServer {
             } else if (message.type === 'get_panels') {
                 this._modules.dashboard.addDashboardsToPanels(PANELS);
                 this._modules.dashboard.applyPanelOverrides(PANELS);
-                this._sendResponse(ws, message.id, PANELS);
+                // without its panel the address of the settings does not open for a user who is no administrator
+                this._sendResponse(ws, message.id, panelsForUser(PANELS as any, await this._isAdmin(ws)));
             } else if (message.type === 'auth/sign_path') {
                 this.log.debug(`Sign: ${message.path}`);
                 try {
@@ -3677,7 +3956,7 @@ class WebServer {
                 );
             } else if (message.type === 'frontend/get_translations') {
                 this.log.debug(`Get translations: ${message.language}`);
-                this._sendResponse(ws, message.id, this._getTranslations(message.language));
+                this._sendResponse(ws, message.id, this._getTranslations(message.language, message.category));
             } else if (message.type === 'frontend/get_icons') {
                 // The frontend fetches per-entity/-domain icon overrides. We have none; reply with empty
                 // resources so the icon lookup resolves (a missing/unknown_command reply rejects the
@@ -3754,6 +4033,30 @@ class WebServer {
                     );
                 }
             }
+        };
+
+        // A message the adapter cannot cope with must not end it: what is thrown in the handler is a
+        // rejection nobody handles, and that terminates the process.
+        ws.on('message', (message: any, isBinary: boolean) => {
+            onMessage(message, isBinary).catch((e: any) => {
+                let request: { id?: unknown; type?: unknown } = {};
+                try {
+                    request = isBinary ? {} : JSON.parse(String(message));
+                } catch {
+                    // not even JSON
+                }
+                this.log.warn(`Request ${String(request.type)} failed: ${e?.stack || e}`);
+                if (request.id !== undefined && ws.readyState === WebSocket.OPEN) {
+                    ws.send(
+                        JSON.stringify({
+                            id: Number(request.id),
+                            type: 'result',
+                            success: false,
+                            error: { code: 'unknown_error', message: String(e?.message || e) },
+                        }),
+                    );
+                }
+            });
         });
 
         ws.on('close', () => {
@@ -3891,6 +4194,9 @@ class WebServer {
         // Diagnostic: which object changed and which adapter wrote it. Helps spot an adapter that
         // spams object changes (we subscribe to all objects to auto-detect new devices anywhere).
         this.log.debug(`onObjectChange: ${id}${obj ? ` (from ${String(obj.from)})` : ' (deleted)'}`);
+        if (id.startsWith('system.user.')) {
+            this._onUserChange(id, obj);
+        }
         if (obj) {
             if (obj.type === 'state' || obj.type === 'channel' || obj.type === 'device') {
                 if (
@@ -3974,7 +4280,11 @@ class WebServer {
         }
 
         if (id === `${this.adapter.namespace}.configuration`) {
-            this._lovelaceConfig = obj.native;
+            // Taken over unless a write of our own is on its way: the local copy has that one already, and
+            // this change - the echo of an older write, or what somebody else stored before it - is older.
+            if (obj && this._ownConfigWrites.arrived(obj.native)) {
+                this._lovelaceConfig = obj.native;
+            }
             await this._manageSubscribesFromConfig();
             this.log.debug(`configUpdateProcessed for config.`);
             await this.adapter.setStateAsync('info.configUpdateProcessed', true, true);
@@ -4101,6 +4411,7 @@ class WebServer {
      */
     destroy(cb?: () => void) {
         this._unsubscribeOwnStates();
+        this._ready = false;
         this.adapter.setState('info.readyForClients', false, true);
         this._saveAuth(() => {
             this.adapter.unsubscribeForeignObjects('*');

@@ -147,6 +147,18 @@ interface PersonModuleInterface {
     getUserIDFromName(name: string | undefined): string;
 }
 
+/** What the object of a state says about its statistics; undefined is "could not be read". */
+interface StateInfo {
+    type: string | undefined;
+    recorded: boolean | undefined;
+}
+
+/** One problem of a statistic, as Home Assistant's recorder/validate_statistics tells it. */
+interface StatisticsIssue {
+    type: 'entity_not_recorded';
+    data: { statistic_id: string };
+}
+
 /** How a cost statistic is calculated, as the energy module describes it. */
 interface CostStatistic {
     sourceStatisticId: string;
@@ -165,8 +177,8 @@ class StatisticsRecorder {
     private dataSingleton: EntityData;
     private getCostStatistic: (statisticId: string) => CostStatistic | undefined;
     private getCurrency: () => string;
-    /** common.type of the state behind an entity, cached for a short time (a dashboard reload asks again). */
-    private stateTypes = new Map<string, { type: string | undefined; ts: number }>();
+    /** What the object of the state behind an entity says, cached for a short time (a dashboard reload asks again). */
+    private stateInfos = new Map<string, StateInfo & { ts: number }>();
 
     /**
      * Constructor
@@ -256,6 +268,33 @@ class StatisticsRecorder {
     }
 
     /**
+     * Reads what the object of a state says about its statistics.
+     *
+     * @param id - ioBroker state id
+     * @param fresh - read the object again instead of taking the cached answer
+     * @returns the type of the state and whether the history instance logs it
+     */
+    private async _stateInfo(id: string, fresh = false): Promise<StateInfo> {
+        const STATE_INFO_CACHE_MS = 60000;
+        let cached = this.stateInfos.get(id);
+        if (fresh || !cached || Date.now() - cached.ts > STATE_INFO_CACHE_MS) {
+            let type: string | undefined;
+            let recorded: boolean | undefined;
+            try {
+                const obj = await this.adapter.getForeignObjectAsync(id);
+                type = obj?.common?.type;
+                const history = this.adapter.config.history as string | undefined;
+                recorded = !!history && obj?.common?.custom?.[history]?.enabled === true;
+            } catch {
+                // Unknown: do not hide the statistics, and do not call the state unrecorded.
+            }
+            cached = { type, recorded, ts: Date.now() };
+            this.stateInfos.set(id, cached);
+        }
+        return cached;
+    }
+
+    /**
      * Whether statistics (mean/min/max/...) can be built for a state. Only numeric states have them;
      * InfluxDB, for example, rejects a mean over boolean or string values. Like Home Assistant, an
      * entity without statistics is simply left out of the result.
@@ -264,20 +303,34 @@ class StatisticsRecorder {
      * @returns false when the object says the state is not a number
      */
     private async _hasStatistics(id: string): Promise<boolean> {
-        const STATE_TYPE_CACHE_MS = 60000;
-        let cached = this.stateTypes.get(id);
-        if (!cached || Date.now() - cached.ts > STATE_TYPE_CACHE_MS) {
-            let type: string | undefined;
-            try {
-                const obj = await this.adapter.getForeignObjectAsync(id);
-                type = obj?.common?.type;
-            } catch {
-                // Type unknown: do not hide the statistics.
-            }
-            cached = { type, ts: Date.now() };
-            this.stateTypes.set(id, cached);
-        }
-        return !cached.type || cached.type === 'number';
+        const { type } = await this._stateInfo(id);
+        return !type || type === 'number';
+    }
+
+    /**
+     * What is wrong with the statistics (Tools -> Statistics). A statistic is offered for every entity
+     * with a unit, but it only has data when the history instance logs the state of the entity. That
+     * is the one problem to tell here: Home Assistant's "this entity is not recorded".
+     *
+     * @returns the problems by statistic id, in the shape of recorder/validate_statistics
+     */
+    private async _validateStatistics(): Promise<Record<string, StatisticsIssue[]>> {
+        const issues: Record<string, StatisticsIssue[]> = {};
+        await Promise.all(
+            this.dataSingleton.entities.map(async entity => {
+                const entityId = entity.entity_id;
+                const id = entity.context?.STATE?.getId || entity.context?.STATE?.setId;
+                if (!entityId || !id || !entity.attributes?.unit_of_measurement) {
+                    return;
+                }
+                // The page is opened to see what changed: no cached answer here.
+                const { type, recorded } = await this._stateInfo(id, true);
+                if (recorded === false && (!type || type === 'number')) {
+                    issues[entityId] = [{ type: 'entity_not_recorded', data: { statistic_id: entityId } }];
+                }
+            }),
+        );
+        return issues;
     }
 
     /**
@@ -554,6 +607,9 @@ class StatisticsRecorder {
                     });
                 }
                 this.server._sendResponse(ws, message.id, result);
+                return true;
+            } else if (msgType === 'recorder/validate_statistics') {
+                this.server._sendResponse(ws, message.id, await this._validateStatistics());
                 return true;
             } else if (msgType === 'recorder/statistics_during_period') {
                 this.log.debug(`Getting statistics for period ${JSON.stringify(message)}`);

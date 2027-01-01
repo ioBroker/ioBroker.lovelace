@@ -77,10 +77,22 @@ describe('lib/agentApi', function () {
             expect(answer.help).to.include('setDashboardConfig');
             expect(answer.commands).to.deep.equal(AGENT_COMMANDS);
             const write = answer.commands.filter(c => c.write).map(c => c.command);
-            expect(write).to.have.members(['setDashboardConfig', 'show', 'hide', 'ask', 'send']);
+            expect(write).to.have.members([
+                'setDashboardConfig',
+                'show',
+                'hide',
+                'ask',
+                'addItem',
+                'updateItem',
+                'completeItem',
+                'removeItem',
+                'send',
+            ]);
             // a command of the shared catalog carries its `<family>.<command>`, which is how a client
             // finds every adapter of a kind
             expect(answer.commands.find(c => c.command === 'show')?.standard).to.equal('screen.show');
+            expect(answer.commands.find(c => c.command === 'addItem')?.standard).to.equal('list.addItem');
+            expect(answer.help).to.include('addItem {list?, text');
         });
 
         it('answers an unknown command instead of leaving the caller waiting', function () {
@@ -317,6 +329,33 @@ describe('lib/agentApi', function () {
             expect(answer.unknownEntities).to.deep.equal(['light.does_not_exist', 'switch.invented']);
         });
 
+        it('names an entity of a domain the adapter has no entity of, and the target of an action', async function () {
+            const stored: { config?: unknown; urlPath?: string } = {};
+            const answer = (await agentSetDashboardConfig(
+                {
+                    config: {
+                        views: [
+                            {
+                                cards: [
+                                    { type: 'tile', entity: 'vacuum.invented' },
+                                    {
+                                        type: 'button',
+                                        tap_action: {
+                                            action: 'perform-action',
+                                            perform_action: 'light.turn_on',
+                                            target: { entity_id: 'light.target_gone' },
+                                        },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                },
+                context(stored),
+            )) as { unknownEntities: string[] };
+            expect(answer.unknownEntities).to.deep.equal(['light.target_gone', 'vacuum.invented']);
+        });
+
         it('does not take an ioBroker state id or a file name for an entity_id', async function () {
             const stored: { config?: unknown; urlPath?: string } = {};
             const answer = (await agentSetDashboardConfig(
@@ -326,6 +365,14 @@ describe('lib/agentApi', function () {
                             {
                                 cards: [
                                     { type: 'custom:my-card', image: '/local/picture.png', state: 'hm.0.lamp.STATE' },
+                                    // a file and a service that start like an entity of a domain the adapter has
+                                    {
+                                        type: 'button',
+                                        entity: 'light.living_room_lamp',
+                                        image: '/local/light.png',
+                                        tap_action: { action: 'perform-action', perform_action: 'light.turn_on' },
+                                    },
+                                    { type: 'markdown', content: 'Switch light.turn_off or {{ states("light.x") }}' },
                                 ],
                             },
                         ],

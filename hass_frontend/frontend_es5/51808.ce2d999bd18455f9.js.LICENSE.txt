@@ -1,1 +1,0 @@
-/*! js-yaml 5.4.2 https://github.com/nodeca/js-yaml @license MIT */

@@ -90,6 +90,7 @@ class DashboardModule {
   /**
    * The stored config of every additional dashboard, with the name to show for it. Used to report where a
    * state is used (`getStateUsages`); the main dashboard is not here, its config lives in the server.
+   * `deleted` marks a config whose dashboard is gone: the frontend does not show it any more.
    */
   listConfigs() {
     const result = [];
@@ -110,7 +111,7 @@ class DashboardModule {
     }
     for (const urlPath of Object.keys(this._dashboardConfigs)) {
       if (!named.has(urlPath)) {
-        result.push({ id: urlPath, name: urlPath, config: this._dashboardConfigs[urlPath] });
+        result.push({ id: urlPath, name: urlPath, config: this._dashboardConfigs[urlPath], deleted: true });
       }
     }
     return result;

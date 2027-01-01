@@ -35,6 +35,12 @@ const state_usages_tests = require('./state_usages_tests');
 const tv_tests = require('./tv_integration_tests');
 const agent_api_tests = require('./agent_api_tests');
 const assist_tests = require('./assist_tests');
+const frontend_20261125_tests = require('./frontend_20261125_tests');
+const settings_pages_tests = require('./settings_pages_tests');
+const auth_tests = require('./auth_tests');
+const visu_app_tests = require('./visu_app_tests');
+const health_tests = require('./health_tests');
+const list_tests = require('./list_tests');
 
 exports.runTests = function (suite) {
     alarm_control_tests.runTests(suite);
@@ -73,4 +79,10 @@ exports.runTests = function (suite) {
     state_usages_tests.runTests(suite);
     agent_api_tests.runTests(suite);
     assist_tests.runTests(suite);
+    frontend_20261125_tests.runTests(suite);
+    settings_pages_tests.runTests(suite);
+    auth_tests.runTests(suite);
+    visu_app_tests.runTests(suite);
+    health_tests.runTests(suite);
+    list_tests.runTests(suite);
 };

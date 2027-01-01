@@ -226,7 +226,12 @@ class HistoryModule {
    * @param res.json - function to send JSON response
    */
   async processRequest(req, res) {
-    const entityIDs = req.query.filter_entity_id.split(",").map((id) => id.trim());
+    const filter = [req.query.filter_entity_id].flat().filter(Boolean).join(",");
+    if (!filter) {
+      res.status(400).json({ message: "filter_entity_id is missing" });
+      return;
+    }
+    const entityIDs = filter.split(",").map((id) => id.trim());
     const entities = [];
     for (const id of entityIDs) {
       const entity = this.entityData.entityId2Entity[id];
@@ -236,7 +241,7 @@ class HistoryModule {
       this.adapter,
       entities,
       new Date(req.params.start).getTime(),
-      new Date(req.query.end_time).getTime(),
+      new Date(String(req.query.end_time)).getTime(),
       !!req.query.noAttributes,
       this.personModule.getUserIDFromName(req._user)
     );

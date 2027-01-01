@@ -73,8 +73,8 @@ class StatisticsRecorder {
   dataSingleton;
   getCostStatistic;
   getCurrency;
-  /** common.type of the state behind an entity, cached for a short time (a dashboard reload asks again). */
-  stateTypes = /* @__PURE__ */ new Map();
+  /** What the object of the state behind an entity says, cached for a short time (a dashboard reload asks again). */
+  stateInfos = /* @__PURE__ */ new Map();
   /**
    * Constructor
    *
@@ -140,6 +140,32 @@ class StatisticsRecorder {
     return out;
   }
   /**
+   * Reads what the object of a state says about its statistics.
+   *
+   * @param id - ioBroker state id
+   * @param fresh - read the object again instead of taking the cached answer
+   * @returns the type of the state and whether the history instance logs it
+   */
+  async _stateInfo(id, fresh = false) {
+    var _a, _b, _c, _d;
+    const STATE_INFO_CACHE_MS = 6e4;
+    let cached = this.stateInfos.get(id);
+    if (fresh || !cached || Date.now() - cached.ts > STATE_INFO_CACHE_MS) {
+      let type;
+      let recorded;
+      try {
+        const obj = await this.adapter.getForeignObjectAsync(id);
+        type = (_a = obj == null ? void 0 : obj.common) == null ? void 0 : _a.type;
+        const history = this.adapter.config.history;
+        recorded = !!history && ((_d = (_c = (_b = obj == null ? void 0 : obj.common) == null ? void 0 : _b.custom) == null ? void 0 : _c[history]) == null ? void 0 : _d.enabled) === true;
+      } catch {
+      }
+      cached = { type, recorded, ts: Date.now() };
+      this.stateInfos.set(id, cached);
+    }
+    return cached;
+  }
+  /**
    * Whether statistics (mean/min/max/...) can be built for a state. Only numeric states have them;
    * InfluxDB, for example, rejects a mean over boolean or string values. Like Home Assistant, an
    * entity without statistics is simply left out of the result.
@@ -148,20 +174,33 @@ class StatisticsRecorder {
    * @returns false when the object says the state is not a number
    */
   async _hasStatistics(id) {
-    var _a;
-    const STATE_TYPE_CACHE_MS = 6e4;
-    let cached = this.stateTypes.get(id);
-    if (!cached || Date.now() - cached.ts > STATE_TYPE_CACHE_MS) {
-      let type;
-      try {
-        const obj = await this.adapter.getForeignObjectAsync(id);
-        type = (_a = obj == null ? void 0 : obj.common) == null ? void 0 : _a.type;
-      } catch {
-      }
-      cached = { type, ts: Date.now() };
-      this.stateTypes.set(id, cached);
-    }
-    return !cached.type || cached.type === "number";
+    const { type } = await this._stateInfo(id);
+    return !type || type === "number";
+  }
+  /**
+   * What is wrong with the statistics (Tools -> Statistics). A statistic is offered for every entity
+   * with a unit, but it only has data when the history instance logs the state of the entity. That
+   * is the one problem to tell here: Home Assistant's "this entity is not recorded".
+   *
+   * @returns the problems by statistic id, in the shape of recorder/validate_statistics
+   */
+  async _validateStatistics() {
+    const issues = {};
+    await Promise.all(
+      this.dataSingleton.entities.map(async (entity) => {
+        var _a, _b, _c, _d, _e;
+        const entityId = entity.entity_id;
+        const id = ((_b = (_a = entity.context) == null ? void 0 : _a.STATE) == null ? void 0 : _b.getId) || ((_d = (_c = entity.context) == null ? void 0 : _c.STATE) == null ? void 0 : _d.setId);
+        if (!entityId || !id || !((_e = entity.attributes) == null ? void 0 : _e.unit_of_measurement)) {
+          return;
+        }
+        const { type, recorded } = await this._stateInfo(id, true);
+        if (recorded === false && (!type || type === "number")) {
+          issues[entityId] = [{ type: "entity_not_recorded", data: { statistic_id: entityId } }];
+        }
+      })
+    );
+    return issues;
   }
   /**
    * Process message from the frontend.
@@ -393,6 +432,9 @@ class StatisticsRecorder {
           });
         }
         this.server._sendResponse(ws, message.id, result);
+        return true;
+      } else if (msgType === "recorder/validate_statistics") {
+        this.server._sendResponse(ws, message.id, await this._validateStatistics());
         return true;
       } else if (msgType === "recorder/statistics_during_period") {
         this.log.debug(`Getting statistics for period ${JSON.stringify(message)}`);

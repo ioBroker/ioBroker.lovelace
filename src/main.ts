@@ -8,6 +8,7 @@ import type http2 from 'node:http2';
 import ApiServer from './lib/server';
 import { parseThemes } from './lib/themesYaml';
 import { getStateUsages } from './lib/stateUsages';
+import { buildVisuAppPayload, describeVisuApp } from './lib/visuApp';
 import {
     agentGetCardTypes,
     agentGetDashboardConfig,
@@ -19,6 +20,14 @@ import {
     type AgentContext,
 } from './lib/agentApi';
 import { agentGetScreens, screenAsk, screenHide, screenShow, type ScreenContext } from './lib/screenApi';
+import {
+    listAddItem,
+    listCompleteItem,
+    listGetItems,
+    listGetLists,
+    listRemoveItem,
+    listUpdateItem,
+} from './lib/listApi';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const words = require('../admin/words');
 
@@ -232,6 +241,20 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                               ? screenHide(obj.message, screenContext)
                               : screenAsk(obj.message, screenContext),
                     );
+                } else if (obj.command === 'getLists') {
+                    // The `list` family of the shared catalog: the to-do lists of the frontend, the
+                    // shopping list first of all ("put milk on the shopping list").
+                    answer(listGetLists(adapter.apiServer.listContext()));
+                } else if (obj.command === 'getItems') {
+                    answer(listGetItems(obj.message, adapter.apiServer.listContext()));
+                } else if (obj.command === 'addItem') {
+                    answer(listAddItem(obj.message, adapter.apiServer.listContext()));
+                } else if (obj.command === 'updateItem') {
+                    answer(listUpdateItem(obj.message, adapter.apiServer.listContext()));
+                } else if (obj.command === 'completeItem') {
+                    answer(listCompleteItem(obj.message, adapter.apiServer.listContext()));
+                } else if (obj.command === 'removeItem') {
+                    answer(listRemoveItem(obj.message, adapter.apiServer.listContext()));
                 } else if (obj.command === 'browse') {
                     obj.callback &&
                         adapter.sendTo(obj.from, obj.command, adapter.apiServer.getHassStates(), obj.callback);
@@ -251,6 +274,17 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                             }),
                             obj.callback,
                         );
+                } else if (obj.command === 'getHealth') {
+                    // admin asks every instance with common.supportedMessages.health during its deep check
+                    if (obj.callback) {
+                        const send = (findings: unknown): void =>
+                            adapter.sendTo(obj.from, obj.command, findings as ioBroker.MessagePayload, obj.callback);
+                        // no server yet: nothing is known, so nothing is reported
+                        (adapter.apiServer ? adapter.apiServer.getHealth() : Promise.resolve([])).then(send, e => {
+                            adapter.log.warn(`Cannot collect the findings for the system health: ${e}`);
+                            send([]);
+                        });
+                    }
                 } else if (obj.command === 'regenerateEntityIds') {
                     const format = (obj.message as { format?: string } | undefined)?.format;
                     void adapter.apiServer
@@ -355,6 +389,46 @@ function startAdapter(options?: Partial<ioBroker.AdapterOptions>): ioBroker.Adap
                         }));
                         entities.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
                         adapter.sendTo(obj.from, obj.command, { native: { _entitiesTable: entities } }, obj.callback);
+                    }
+                } else if (obj.command === 'qrCode' || obj.command === 'qrCodeInfo') {
+                    // The QR code of the instance settings (tab "App") and the line that says what is in it.
+                    // The code can carry the ioBroker.pro password of a cloud instance, the line its login,
+                    // so only admin gets them - not a script, another adapter or a card of the frontend
+                    // (`iobroker/send_to`).
+                    if (!String(obj.from).startsWith('system.adapter.admin.')) {
+                        adapter.log.warn(`${obj.command} asked by ${obj.from}: refused, only admin gets it.`);
+                        answer({ error: 'only for admin' });
+                    } else {
+                        const wantsInfo = obj.command === 'qrCodeInfo';
+                        answer(
+                            buildVisuAppPayload({
+                                namespace: adapter.namespace,
+                                host: adapter.host || '',
+                                config: adapter.config,
+                                getObject: id => adapter.getForeignObjectAsync(id),
+                                getInstances: async name =>
+                                    (
+                                        await adapter.getObjectViewAsync('system', 'instance', {
+                                            startkey: `system.adapter.${name}.`,
+                                            endkey: `system.adapter.${name}.\u9999`,
+                                        })
+                                    ).rows.map(row => row.value),
+                                isAlive: async instance =>
+                                    !!(await adapter.getForeignStateAsync(`system.adapter.${instance}.alive`))?.val,
+                                sendTo: (instance, command, message) =>
+                                    adapter.sendToAsync(instance, command, message as ioBroker.MessagePayload, {
+                                        timeout: 5000,
+                                    }),
+                                log: adapter.log,
+                            }).then(result =>
+                                wantsInfo
+                                    ? {
+                                          text: describeVisuApp(result, adapter.config, adapter.apiServer?.lang),
+                                          style: { whiteSpace: 'pre-line' },
+                                      }
+                                    : result.payload,
+                            ),
+                        );
                     }
                 } else if (obj.command === 'send') {
                     void adapter.apiServer

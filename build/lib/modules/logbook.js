@@ -1,5 +1,8 @@
 "use strict";
+var import_node_crypto = require("node:crypto");
 const WS_OPEN = 1;
+const MAX_ACTION_CALLS = 500;
+const SECRET_SERVICE_DATA = ["code"];
 const entityDataSingleton = require("../../../lib/dataSingleton");
 const { iobState2EntityState } = require("../converters/genericConverter");
 const { getHistoryGated, boundHistoryCount } = require("../historyGate");
@@ -12,16 +15,63 @@ function adapterOfState(from) {
 class LogbookModule {
   adapter;
   getUsedEntityIDs;
+  resolveUser;
+  /** the actions called since the adapter started, oldest first */
+  actionCalls = [];
   /**
    * Create a new logbook module.
    *
    * @param options - options object with adapter and getUsedEntityIDs function
    * @param options.adapter - ioBroker adapter instance
    * @param options.getUsedEntityIDs - function returning all currently used HA entity ids
+   * @param options.resolveUser - the id of the user a connection belongs to
    */
   constructor(options) {
     this.adapter = options.adapter;
     this.getUsedEntityIDs = options.getUsedEntityIDs;
+    this.resolveUser = options.resolveUser;
+  }
+  /**
+   * Note an action the frontend calls, for the "Action history" of the tools. It is not handled
+   * here, so the answer is always false.
+   *
+   * @param ws - websocket connection the call came in on
+   * @param data - the `call_service` message
+   */
+  processServiceCall(ws, data) {
+    var _a;
+    if (typeof data.domain !== "string" || typeof data.service !== "string") {
+      return false;
+    }
+    let serviceData = {};
+    try {
+      serviceData = JSON.parse(
+        JSON.stringify({ ...data.service_data, ...data.target })
+      );
+    } catch {
+    }
+    for (const key of SECRET_SERVICE_DATA) {
+      if (key in serviceData) {
+        serviceData[key] = "***";
+      }
+    }
+    let user;
+    try {
+      user = (_a = this.resolveUser) == null ? void 0 : _a.call(this, ws);
+    } catch {
+    }
+    this.actionCalls.push({
+      when: Date.now() / 1e3,
+      domain: data.domain,
+      service: data.service,
+      service_data: serviceData,
+      context_id: (0, import_node_crypto.randomBytes)(16).toString("hex"),
+      context_user_id: user != null ? user : null
+    });
+    if (this.actionCalls.length > MAX_ACTION_CALLS) {
+      this.actionCalls.shift();
+    }
+    return false;
   }
   /**
    * Render an ioBroker state value to the HA logbook state string for an entity.
@@ -184,6 +234,12 @@ class LogbookModule {
         this.adapter.log.error(`Could not create logbook answer: ${e.stack}`);
         this.sendLogbookResponse(ws, message.id, void 0, void 0, []);
       }
+      return true;
+    } else if (message.type === "logbook/get_action_calls") {
+      const start = new Date(message.start_time).getTime() / 1e3;
+      const end = new Date(message.end_time).getTime() / 1e3;
+      const calls = this.actionCalls.filter((call) => !(call.when < start) && !(call.when > end));
+      ws.send(JSON.stringify({ id: message.id, type: "result", success: true, result: calls }));
       return true;
     } else if (message.type === "trace/contexts") {
       ws.send(JSON.stringify({ id: message.id, type: "result", success: true, result: {} }));

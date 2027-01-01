@@ -208,7 +208,6 @@
     "lock — on: Unlocked / off: Locked": "lock — вкл: Разблокировано / выкл: Заблокировано",
     "Lock / unlock (SET)": "Запереть/отпереть (SET)",
     "Lock states": "States замка",
-    "Login timeout(sec)": "Время ожидания входа (сек)",
     "Longitude": "Долгота",
     "Longitude state": "State долготы",
     "lovelace adapter settings": "Настройки адаптера для lovelace",
@@ -346,7 +345,6 @@
     "shade — shade": "shade — Рулонная штора",
     "Show attributes": "Показать атрибуты",
     "Shows widgets of ioBroker adapters (web components) as Lovelace cards. The cards can then read and write states, read objects and send messages to adapter instances – with the rights of the logged-in user, or of the \"Run as\" user without authentication. Only switch it on when you use these cards.": "Показывает виджеты адаптеров ioBroker (веб-компоненты) как карточки Lovelace. Карточки могут читать и записывать состояния, читать объекты и отправлять сообщения экземплярам адаптеров – с правами вошедшего пользователя, а без аутентификации – пользователя из «Запускать как». Включайте, только если используете эти карточки.",
-    "showUsersOnLoginScreen": "Показывать пользователей на экране входа в систему",
     "Shuffle (SHUFFLE)": "Случайный порядок (SHUFFLE)",
     "Shutter": "Затвор",
     "shutter — shutter": "shutter — Ставни",
@@ -455,5 +453,10 @@
     "Every key of the device": "Все кнопки устройства",
     "No key buttons": "Без кнопок",
     "Assistant instance": "Экземпляр ассистента",
-    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Диалог Assist обращается к этому экземпляру ioBroker.assistant: текстом и, если там включён голос, через микрофон. Без экземпляра вопросы записываются в состояние conversation."
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Диалог Assist обращается к этому экземпляру ioBroker.assistant: текстом и, если там включён голос, через микрофон. Без экземпляра вопросы записываются в состояние conversation.",
+    "Lifetime of an access token (sec)": "Срок действия токена доступа (сек)",
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "Браузер сам обновляет токен. Вход завершается через 30 дней без использования, при выходе или при смене пароля пользователя.",
+    "App": "Приложение",
+    "QR code for the ioBroker Visu app": "QR-код для приложения ioBroker Visu",
+    "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "Отсканируйте этот код на вкладке «Локально» приложения ioBroker Visu, чтобы связать его с этим экземпляром. Код содержит адрес и порт из сохранённых настроек. Если запущен экземпляр cloud, код также содержит его учётную запись ioBroker.pro с паролем: не передавайте его."
 }

@@ -142,19 +142,10 @@
         },
         "ttl": {
           "type": "number",
-          "label": "Login timeout(sec)",
+          "label": "Lifetime of an access token (sec)",
+          "help": "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.",
           "hidden": "!data.auth",
           "min": 60,
-          "xs": 12,
-          "sm": 12,
-          "md": 4,
-          "lg": 3,
-          "xl": 3
-        },
-        "showUsersOnLoginScreen": {
-          "type": "checkbox",
-          "label": "showUsersOnLoginScreen",
-          "hidden": "!data.auth",
           "xs": 12,
           "sm": 12,
           "md": 4,
@@ -487,6 +478,56 @@
           "md": 12,
           "lg": 12,
           "xl": 12
+        }
+      }
+    },
+    "_app": {
+      "type": "panel",
+      "label": "App",
+      "items": {
+        "_appHeader": {
+          "type": "header",
+          "size": 4,
+          "text": "QR code for the ioBroker Visu app",
+          "xs": 12,
+          "sm": 12,
+          "md": 12,
+          "lg": 12,
+          "xl": 12
+        },
+        "_appText": {
+          "type": "staticText",
+          "text": "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.",
+          "newLine": true,
+          "xs": 12,
+          "sm": 12,
+          "md": 12,
+          "lg": 8,
+          "xl": 8
+        },
+        // What the code carries and where the account comes from (command qrCodeInfo, no password in it).
+        "_appInfo": {
+          "type": "textSendTo",
+          "command": "qrCodeInfo",
+          "newLine": true,
+          "xs": 12,
+          "sm": 12,
+          "md": 12,
+          "lg": 8,
+          "xl": 8
+        },
+        // The code is built by the adapter (command qrCode) and only shown on a click: it can carry a password.
+        "_appQrCode": {
+          "type": "qrCodeSendTo",
+          "command": "qrCode",
+          "sendFirstByClick": true,
+          "size": 256,
+          "newLine": true,
+          "xs": 12,
+          "sm": 12,
+          "md": 6,
+          "lg": 4,
+          "xl": 4
         }
       }
     }

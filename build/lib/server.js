@@ -83,6 +83,12 @@ var import_panels = __toESM(require("./panels"));
 var import_template = __toESM(require("./modules/template"));
 var import_condition = __toESM(require("./modules/condition"));
 var import_compat = __toESM(require("./modules/compat"));
+var import_systemHealth = __toESM(require("./modules/systemHealth"));
+var import_authSessions = require("./authSessions");
+var import_adminCommands = require("./adminCommands");
+var import_forgotPassword = require("./forgotPassword");
+var import_health = require("./health");
+var import_ownWrites = require("./ownWrites");
 var import_mediaSource = __toESM(require("./modules/mediaSource"));
 var import_search = __toESM(require("./modules/search"));
 var import_image = __toESM(require("./modules/image"));
@@ -110,7 +116,6 @@ const CONVERTIBLE_UNITS = {
   speed: ["m/s", "km/h", "mph", "ft/s", "kn"],
   distance: ["km", "m", "cm", "mm", "mi", "yd", "in", "ft", "nmi"]
 };
-const TIMEOUT_PASSWORD_ENTER = 18e4;
 const TIMEOUT_AUTH_CODE = 1e4;
 const ROOT_DIR = "../../hass_frontend";
 const VERSION = import_node_fs.default.readFileSync(`${getRootPath()}version.txt`, "utf8").replace(/(\d{4})(\d{2})(\d{2})\.(\d).*/s, "$1.$2.$3");
@@ -153,6 +158,8 @@ class WebServer {
   words;
   systemConfig;
   _lovelaceConfig;
+  /** the writes of the main dashboard config whose change of the object has not come back yet */
+  _ownConfigWrites = new import_ownWrites.OwnWrites();
   _ressourceConfig;
   /** file name below `cards/` -> its modification time, filled by `_listFiles()` */
   _cardModified = {};
@@ -167,6 +174,8 @@ class WebServer {
   _server;
   _app;
   _auth_flows;
+  /** a session was used since the sessions were stored the last time */
+  _authDirty = false;
   _objectData;
   _modules;
   /**
@@ -181,6 +190,8 @@ class WebServer {
   _clearInterval;
   _sunInterval;
   _sunLocationWarned;
+  /** the entities are read and the server answers */
+  _ready = false;
   _updateTimer;
   /**
    * Constructor of the WebServer class.
@@ -242,6 +253,10 @@ class WebServer {
           const entities = [];
           this._flatJSON(this._lovelaceConfig ? this._lovelaceConfig.views : {}, entities);
           return entities;
+        },
+        resolveUser: (ws) => {
+          var _a;
+          return this._modules.person.getUserIDFromName((_a = ws == null ? void 0 : ws.__auth) == null ? void 0 : _a.username);
         }
       }),
       notifications: new import_persistentNotifications.default({
@@ -270,7 +285,8 @@ class WebServer {
       deviceRegistry: new import_deviceRegistry.default({
         adapter: this.adapter,
         entityData,
-        sendResponse: (ws, id, result) => this._sendResponse(ws, id, result)
+        sendResponse: (ws, id, result) => this._sendResponse(ws, id, result),
+        getObject: (id) => this._objectData.objects[id]
       }),
       areaRegistry: new import_areaRegistry.default({
         adapter: this.adapter,
@@ -315,6 +331,11 @@ class WebServer {
       compat: new import_compat.default({
         sendResponse: (ws, id, result) => this._sendResponse(ws, id, result)
       }),
+      systemHealth: new import_systemHealth.default({
+        adapter: this.adapter,
+        isAdmin: async (ws) => (await this._getCurrentUser(ws)).is_admin,
+        getEntityCount: () => entityData.entities.length
+      }),
       mediaSource: new import_mediaSource.default({
         adapter: this.adapter,
         sendResponse: (ws, id, result) => this._sendResponse(ws, id, result),
@@ -342,10 +363,7 @@ class WebServer {
           let userName;
           if (this.config.auth !== false && (token || accessToken) && !this._requestableFiles.includes(url) && !entityData.entityIconUrls.includes(url)) {
             if (accessToken) {
-              const now = Date.now();
-              const flowId = Object.keys(this._auth_flows).find(
-                (fId) => this._auth_flows[fId].access_token === accessToken && now - this._auth_flows[fId].ts < this._auth_flows[fId].auth_ttl
-              );
+              const flowId = (0, import_authSessions.findSessionByAccessToken)(this._auth_flows, accessToken, Date.now());
               if (!flowId) {
                 throw new Error("Invalid token!");
               }
@@ -423,6 +441,7 @@ class WebServer {
         this._clearInterval = this.adapter.setInterval(() => this.clearAuth(), 6e4);
       }
       this._sunInterval = this.adapter.setInterval(() => this._updateSunEntity(), 6e4);
+      this._ready = true;
       this.adapter.setState("info.readyForClients", true, true);
       this.log.debug("Initialization done.");
     }).catch((err) => {
@@ -463,25 +482,14 @@ class WebServer {
    * Remove auth sessions that expired.
    */
   clearAuth() {
-    const now = Date.now();
-    let changed = false;
-    Object.keys(this._auth_flows).forEach((flowId) => {
-      const flow = this._auth_flows[flowId];
-      if (flow.auth_ttl) {
-        if (now - flow.ts > flow.auth_ttl) {
-          this.log.debug(`Deleted old flowId ${flow.username} ${flowId}`);
-          delete this._auth_flows[flowId];
-          changed = true;
-        }
-      } else {
-        if (now - flow.ts > TIMEOUT_PASSWORD_ENTER) {
-          this.log.debug(`Deleted old flowId (no password) ${flowId}`);
-          delete this._auth_flows[flowId];
-          changed = true;
-        }
-      }
-    });
-    changed && this._saveAuth();
+    const removed = (0, import_authSessions.removeExpiredSessions)(this._auth_flows, Date.now());
+    if (removed.length) {
+      this.log.debug(`Removed ${removed.length} expired session(s) or login form(s).`);
+    }
+    if (removed.length || this._authDirty) {
+      this._authDirty = false;
+      this._saveAuth();
+    }
   }
   /**
    * Generates entities from custom settings (TODO: name is misguiding!!)
@@ -853,6 +861,9 @@ class WebServer {
       this.log.warn("Invalid service call. Make sure service looks like domain.service_name");
       return;
     }
+    if (!data.service_data || typeof data.service_data !== "object") {
+      data.service_data = {};
+    }
     if (data.domain === "system_log" && data.service === "write") {
       this.log.info(`Log from UI ${data.service_data.message}`);
       return this._sendResponse(ws, data.id);
@@ -914,7 +925,9 @@ class WebServer {
         if (state) {
           await this.onStateChange(entity.context.STATE.getId, state);
         } else {
-          entity.state = "unknown";
+          if (entity.context.type !== "todo") {
+            entity.state = "unknown";
+          }
           entity.last_changed = Date.now() / 1e3;
           entity.last_updated = entity.last_changed;
         }
@@ -1640,7 +1653,7 @@ class WebServer {
         nLines.push(`<script>
 ${hideScript.join("\n")}
 </script>`);
-        nLines.push(`<script type="module">import('${(0, import_cards.staticCardUrl)("browser_mod.js")}');</script>`);
+        nLines.push((0, import_cards.extraModuleScript)((0, import_cards.staticCardUrl)("browser_mod.js"), Number(VERSION.replace(/\D/g, ""))));
       }
       if (template) {
         continue;
@@ -1752,7 +1765,9 @@ ${hideScript.join("\n")}
         "todo",
         "energy",
         "notify.html5",
-        "logbook"
+        "logbook",
+        // the dialog "System information" (Settings -> Repairs) only asks with this
+        "system_health"
       ],
       // example: -> seems to be much more complex. hm.
       // ["default_config", "input_number", "device_automation", "homeassistant_alerts", "api", "script", "trace", "image_upload", "light", "stream", "application_credentials", "tts.google_translate", "number", "network", "switch.dlink", "yamaha_musiccast", "zone", "ssdp", "dhcp", "radio_browser", "websocket_api", "sensor.energy", "scene.homeassistant", "auth", "sun", "switch", "analytics", "select", "cloud", "frontend", "logger", "my", "switch_as_x", "lovelace", "media_player", "mobile_app", "person", "backup", "intent", "input_select", "dlink", "hardware", "repairs", "webhook", "notify.mobile_app", "input_boolean", "tts", "weather.met", "sensor.ondilo_ico", "switch.yamaha_musiccast", "scene", "file_upload", "sensor.sun", "input_datetime", "light.switch_as_x", "met", "homeassistant", "stt", "map", "timer", "automation", "search", "http", "persistent_notification", "logbook", "system_log", "accuweather", "input_text", "number.yamaha_musiccast", "media_player.yamaha_musiccast", "sensor", "ondilo_ico", "conversation", "energy", "input_button", "bluetooth", "sensor.accuweather", "blueprint", "schedule", "tag", "system_health", "zeroconf", "weather", "recorder", "assist_pipeline", "onboarding", "counter", "notify", "diagnostics", "select.yamaha_musiccast", "history", "media_source", "config", "weather.accuweather", "usb"],
@@ -1798,6 +1813,30 @@ ${hideScript.join("\n")}
     return configs.concat(this._modules.dashboard.listConfigs());
   }
   /**
+   * Internal: what the adapter reports to the system health of admin (`getHealth` in main.ts): a dashboard
+   * that shows an entity which does not exist, a history instance that is gone or disabled.
+   *
+   * @returns the findings, see src/lib/health.ts
+   */
+  getHealth() {
+    const dashboards = [
+      {
+        id: "lovelace",
+        name: this._modules.dashboard.mainDashboardName(),
+        config: this._lovelaceConfig || { views: [] }
+      },
+      // the config of a dashboard that was deleted is still stored, but nobody sees it
+      ...this._modules.dashboard.listConfigs().filter((dashboard) => !dashboard.deleted)
+    ];
+    return (0, import_health.collectHealth)({
+      ready: this._ready,
+      entityIds: entityData.entities.map((entity) => entity.entity_id),
+      dashboards,
+      history: this.adapter.config.history,
+      getObject: (id) => this.adapter.getForeignObjectAsync(id)
+    });
+  }
+  /**
    * Internal: every dashboard with its url_path, the main one (`lovelace`) first. The `url_path` is what
    * the frontend and the `*DashboardConfig` messages address a dashboard with. Used by the agent API.
    *
@@ -1832,6 +1871,23 @@ ${hideScript.join("\n")}
       const roomName = utils.getEnumName(room, this.lang);
       return { ...screen, ...roomName ? { room: roomName } : {} };
     });
+  }
+  /**
+   * Internal: the to-do lists of the frontend for the `list` family of the shared catalog of sendTo commands.
+   * A change is stored before it is answered, and every open browser shows it at once.
+   *
+   * @returns what `src/lib/listApi.ts` needs from the todo module
+   */
+  listContext() {
+    const todo = this._modules.todo;
+    return {
+      lists: () => todo.listLists(),
+      defaultList: import_todo.default.SHOPPING_LIST,
+      items: (list) => todo.getItems(list),
+      add: (list, item) => todo.addItem(list, item, true),
+      update: (list, uid, changes) => todo.updateItem(list, uid, changes, true),
+      remove: (list, uids) => todo.removeItems(list, uids, true)
+    };
   }
   /**
    * Internal: every view of every dashboard with the path a browser navigates to, so a `screen.show` can
@@ -1896,8 +1952,6 @@ ${hideScript.join("\n")}
     await this._setLayoutConfig(config, urlPath);
     if (urlPath && urlPath !== "lovelace") {
       this._sendUpdate("lovelace_updated");
-    } else {
-      this._lovelaceConfig = config;
     }
   }
   /**
@@ -2048,11 +2102,7 @@ ${hideScript.join("\n")}
     const now = Date.now();
     this.log.debug(`[Auth] ${JSON.stringify(req.body)}`);
     if (req.body.action === "revoke") {
-      const flowId = Object.keys(this._auth_flows).find(
-        (flowId2) => this._auth_flows[flowId2].refresh_token === req.body.refresh_token
-      );
-      if (flowId) {
-        delete this._auth_flows[flowId];
+      if (this._revokeSession(req.body.token || req.body.refresh_token)) {
         res.status(200).json({ result: "revoked" });
       } else {
         res.status(404).json({ result: "not exists" });
@@ -2075,15 +2125,13 @@ ${hideScript.join("\n")}
       } else {
         generateRandomToken((_err, access_token) => {
           generateRandomToken((_err2, refresh_token) => {
-            this.log.debug(`generate new access token ${JSON.stringify(req.body)}`);
             const flow = this._auth_flows[flowId];
-            flow.access_token = access_token;
+            delete flow.auth_code;
             flow.refresh_token = refresh_token;
-            flow.auth_ttl = this.config.ttl * 1e3;
-            flow.ts = now;
+            (0, import_authSessions.addAccessToken)(flow, access_token, this._accessTokenTtl(), now);
             res.json({
               access_token: flow.access_token,
-              expires_in: Math.round(flow.auth_ttl / 1e3),
+              expires_in: Math.round(this._accessTokenTtl() / 1e3),
               refresh_token: flow.refresh_token,
               token_type: "Bearer"
             });
@@ -2092,30 +2140,114 @@ ${hideScript.join("\n")}
         });
       }
     } else if (req.body.grant_type === "refresh_token") {
-      const flowId = Object.keys(this._auth_flows).find(
-        (flowId2) => this._auth_flows[flowId2].refresh_token === req.body.refresh_token && now - this._auth_flows[flowId2].ts < this._auth_flows[flowId2].auth_ttl
-      );
+      const flowId = (0, import_authSessions.findSessionByRefreshToken)(this._auth_flows, req.body.refresh_token, now);
+      const refuse = () => {
+        res.status(400).json({ error: "invalid_grant", error_description: "Login expired" });
+      };
       if (!flowId) {
-        res.status(200).json({ errors: { abort: "login_expired" } });
-      } else {
-        generateRandomToken((_err, access_token) => {
-          generateRandomToken((_err2, refresh_token) => {
-            this.log.debug(`generate access token${JSON.stringify(req.body)}`);
-            const flow = this._auth_flows[flowId];
-            flow.access_token = access_token;
-            flow.refresh_token = refresh_token;
-            flow.auth_ttl = this.config.ttl * 1e3;
-            flow.ts = now;
-            res.json({
-              access_token: flow.access_token,
-              expires_in: Math.round(flow.auth_ttl / 1e3),
-              refresh_token: flow.refresh_token,
-              token_type: "Bearer"
-            });
-            this._saveAuth();
-          });
-        });
+        refuse();
+        return;
       }
+      void this._sessionUserChanged(this._auth_flows[flowId]).then((changed) => {
+        var _a;
+        if (changed) {
+          this.log.info(`Login of ${(_a = this._auth_flows[flowId]) == null ? void 0 : _a.username} ended: user or password changed.`);
+          this._endSession(flowId);
+          refuse();
+          return;
+        }
+        generateRandomToken((_err, access_token) => {
+          const flow = this._auth_flows[flowId];
+          if (!flow) {
+            refuse();
+            return;
+          }
+          (0, import_authSessions.addAccessToken)(flow, access_token, this._accessTokenTtl(), Date.now());
+          res.json({
+            access_token: flow.access_token,
+            expires_in: Math.round(this._accessTokenTtl() / 1e3),
+            token_type: "Bearer"
+          });
+          this._saveAuth();
+        });
+      });
+    }
+  }
+  /**
+   * How long an access token is good, from the setting "ttl" (seconds, at least a minute).
+   *
+   * @returns lifetime in ms
+   */
+  _accessTokenTtl() {
+    const seconds = Number(this.config.ttl);
+    return (Number.isFinite(seconds) && seconds >= 60 ? seconds : 3600) * 1e3;
+  }
+  /**
+   * Whether the user of a session is gone, disabled or has another password than at the login.
+   *
+   * @param session the session
+   * @returns true if the session must not go on
+   */
+  async _sessionUserChanged(session) {
+    if (!(session == null ? void 0 : session.username)) {
+      return true;
+    }
+    try {
+      const user = await this.adapter.getForeignObjectAsync(this._sessionUserId(session));
+      return (0, import_authSessions.sessionsToEndForUser)({ session }, () => true, user).length > 0;
+    } catch (e) {
+      this.log.warn(`Cannot check the user of a login: ${(e == null ? void 0 : e.message) || e}`);
+      return false;
+    }
+  }
+  /**
+   * The ioBroker user of a session.
+   *
+   * @param session the session
+   * @returns id of the user object
+   */
+  _sessionUserId(session) {
+    session.user_id || (session.user_id = this._modules.person.getUserIDFromName(session.username));
+    return session.user_id;
+  }
+  /**
+   * End a session: its tokens are no longer accepted and its open connections are closed.
+   *
+   * @param flowId id of the session
+   */
+  _endSession(flowId) {
+    var _a;
+    if (!this._auth_flows[flowId]) {
+      return;
+    }
+    delete this._auth_flows[flowId];
+    this._saveAuth();
+    (_a = this._wss) == null ? void 0 : _a.clients.forEach((client) => {
+      var _a2;
+      if (((_a2 = client.__auth) == null ? void 0 : _a2.flowId) === flowId) {
+        client.close();
+      }
+    });
+  }
+  /**
+   * A user object changed: the logins of a user that was deleted or disabled, or whose password is a
+   * new one, end at once.
+   *
+   * @param id id of the user object
+   * @param obj the user object, null if it was deleted
+   */
+  _onUserChange(id, obj) {
+    if (this.config.auth === false) {
+      return;
+    }
+    const ended = (0, import_authSessions.sessionsToEndForUser)(
+      this._auth_flows,
+      (session) => !!session.username && this._sessionUserId(session) === id,
+      obj
+    );
+    if (ended.length) {
+      this.log.info(`${ended.length} login(s) of ${id} ended: user or password changed.`);
+      ended.forEach((flowId) => this._endSession(flowId));
     }
   }
   /**
@@ -2202,6 +2334,20 @@ ${hideScript.join("\n")}
     };
   }
   /**
+   * End a session (logout): its tokens are no longer accepted and its open connections are closed.
+   *
+   * @param token the refresh token of the session
+   * @returns whether there was such a session
+   */
+  _revokeSession(token) {
+    const flowId = (0, import_authSessions.findSessionByRefreshToken)(this._auth_flows, token);
+    if (!flowId) {
+      return false;
+    }
+    this._endSession(flowId);
+    return true;
+  }
+  /**
    * Initialize the webserver (i.e., setup routes and stuff)
    */
   _init() {
@@ -2214,14 +2360,17 @@ ${hideScript.join("\n")}
       this.log.debug("PRO-debug: auth/authorize - started.");
       res.send(this._renderAuthorize());
     });
+    this._app.get(import_forgotPassword.FORGOT_PASSWORD_PATH, (req, res) => {
+      res.type("html").send((0, import_forgotPassword.forgotPasswordPage)(req.headers["accept-language"]));
+    });
     this._app.use("/auth/providers", (req, res) => {
       res.json({
         providers: [
           {
             id: null,
             name: "ioBroker Local",
-            type: "iobroker",
-            users: this.config.showUsersOnLoginScreen ? this._modules.person.getShorList() : void 0
+            type: "iobroker"
+            // no list of users: this is asked before anybody logged in
           }
         ]
       });
@@ -2252,7 +2401,7 @@ ${hideScript.join("\n")}
         });
         return;
       }
-      if (!this._auth_flows[req.params.id] || Date.now() - this._auth_flows[req.params.id].ts > TIMEOUT_PASSWORD_ENTER) {
+      if (!this._auth_flows[req.params.id] || Date.now() - this._auth_flows[req.params.id].ts > import_authSessions.TIMEOUT_PASSWORD_ENTER) {
         res.status(200).json({ abort: { reason: "login_expired" } });
         return;
       }
@@ -2269,15 +2418,30 @@ ${hideScript.join("\n")}
           const ourResult = this._getAuthFlow(req.params.id);
           if (result) {
             generateRandomToken((_err, auth_code) => {
-              this._auth_flows[req.params.id].auth_code = auth_code;
-              this._auth_flows[req.params.id].client_id = s.client_id;
-              this._auth_flows[req.params.id].username = s.username;
-              this._auth_flows[req.params.id].ts = Date.now();
+              const flow = this._auth_flows[req.params.id];
+              if (!flow) {
+                res.status(200).json({ abort: { reason: "login_expired" } });
+                return;
+              }
+              flow.auth_code = auth_code;
+              flow.client_id = s.client_id;
+              flow.username = s.username;
+              flow.user_id = this._modules.person.getUserIDFromName(s.username);
+              flow.ts = Date.now();
               ourResult.result = auth_code;
               ourResult.title = "ioBroker Local";
               ourResult.type = "create_entry";
-              this._saveAuth();
-              res.status(200).json(ourResult);
+              void this.adapter.getForeignObjectAsync(flow.user_id).then(
+                (user) => {
+                  var _a;
+                  flow.password = (0, import_authSessions.passwordFingerprint)((_a = user == null ? void 0 : user.common) == null ? void 0 : _a.password);
+                },
+                () => {
+                }
+              ).then(() => {
+                this._saveAuth();
+                res.status(200).json(ourResult);
+              });
             });
           } else {
             ourResult.errors = { base: "invalid_auth" };
@@ -2294,7 +2458,18 @@ ${hideScript.join("\n")}
       { code: "grant_type", maxCount: 1 }
     ]);
     this._app.post("/auth/token", cpUpload, (req, res) => this.onAuth(req, res));
-    const pagesWithAuth = [/^\/adapter\//, /^\/state\//, /^\/api\/history\//, /^\/api\/calendars\//];
+    this._app.post("/auth/revoke", cpUpload, (req, res) => {
+      var _a;
+      this._revokeSession((_a = req.body) == null ? void 0 : _a.token);
+      res.status(200).json({});
+    });
+    const pagesWithAuth = [
+      /^\/adapter\//,
+      /^\/state\//,
+      /^\/api\/history\//,
+      /^\/api\/calendars\//,
+      /^\/api\/image\/upload/
+    ];
     this._app.use((req, res, next) => {
       if (req.url.includes("authorize.html")) {
         this.log.debug("authorize.html");
@@ -2305,17 +2480,14 @@ ${hideScript.join("\n")}
             let access_token = req.headers ? (req.headers.authorization || req.headers.Authorization || "").substring(7) : "";
             access_token = access_token || req.query.token;
             if (!access_token) {
-              this.log.warn("Auth token not found! Close connection.");
-              res.status(200).json({ abort: { reason: "login_expired" } });
+              this.log.debug(`No token for ${req.url}.`);
+              res.status(401).json({ abort: { reason: "login_expired" } });
               return;
             } else {
-              const now = Date.now();
-              const flowId = Object.keys(this._auth_flows).find(
-                (_flowId) => this._auth_flows[_flowId].access_token === access_token && now - this._auth_flows[_flowId].ts < this._auth_flows[_flowId].auth_ttl
-              );
+              const flowId = (0, import_authSessions.findSessionByAccessToken)(this._auth_flows, access_token, Date.now());
               if (!flowId) {
-                this.log.warn("Auth token is expired!");
-                res.status(200).json({ abort: { reason: "login_expired" } });
+                this.log.debug(`Token for ${req.url} is unknown or ran out.`);
+                res.status(401).json({ abort: { reason: "login_expired" } });
                 return;
               } else {
                 req._user = this._auth_flows[flowId].username;
@@ -2385,6 +2557,14 @@ ${hideScript.join("\n")}
           res,
           import_node_path.default.join(__dirname, "../../assets/icons"),
           req.url.replace(/.*\/static\/icons\//, ""),
+          `public, max-age=${staticOptions.maxAge}`
+        );
+      } else if (req.url.includes("/static/images/home-assistant-logo-loading.svg")) {
+        this._sendStaticFile(
+          req,
+          res,
+          import_node_path.default.join(__dirname, "../../assets/images"),
+          "logo-loading.svg",
           `public, max-age=${staticOptions.maxAge}`
         );
       } else if (req.url.includes("/images/")) {
@@ -2473,8 +2653,13 @@ ${hideScript.join("\n")}
     this._app.get("/api/map_tiles/fonts/:fontstack/:range", async (req, res) => {
       await this._modules.mapTiles.serveGlyphs(req, res);
     });
-    this._app.get("/api/history/period/:start", async (req, res) => {
-      void this._modules.history.processRequest(req, res);
+    this._app.get("/api/history/period/:start", (req, res) => {
+      this._modules.history.processRequest(req, res).catch((err) => {
+        this.log.warn(`History request ${req.url} failed: ${String(err)}`);
+        if (!res.headersSent) {
+          res.status(500).json({ message: "History request failed" });
+        }
+      });
     });
     this._app.get("/api/camera_proxy_stream/:entity_id", async (req, res) => {
       await this._modules.image.replyWithImage(req, res);
@@ -2614,14 +2799,35 @@ ${hideScript.join("\n")}
     if (urlPath && urlPath !== "lovelace") {
       await this._modules.dashboard.storeConfig(urlPath, config);
     } else {
-      this.adapter.getObject("configuration", (err, obj) => {
-        if (JSON.stringify(obj.native) !== JSON.stringify(config)) {
-          obj.native = config;
-          this.adapter.setObject("configuration", obj, (err2) => {
-            err2 && this.log.error(`Cannot save config: ${err2}`);
-            this._sendUpdate("lovelace_updated");
+      this._lovelaceConfig = config;
+      const write = this._ownConfigWrites.begin(config);
+      const noChangeToCome = (reload) => {
+        if (this._ownConfigWrites.cancel(write) && reload) {
+          this.adapter.getObject("configuration", (_err, stored) => {
+            if (stored && this._ownConfigWrites.arrived(stored.native)) {
+              this._lovelaceConfig = stored.native;
+            }
           });
         }
+      };
+      this.adapter.getObject("configuration", (err, obj) => {
+        if (err || !obj) {
+          this.log.error(`Cannot save config: ${err || 'the object "configuration" does not exist'}`);
+          noChangeToCome(true);
+          return;
+        }
+        if (JSON.stringify(obj.native) === JSON.stringify(config)) {
+          noChangeToCome(false);
+          return;
+        }
+        obj.native = config;
+        this.adapter.setObject("configuration", obj, (err2) => {
+          if (err2) {
+            this.log.error(`Cannot save config: ${err2}`);
+            noChangeToCome(true);
+          }
+          this._sendUpdate("lovelace_updated");
+        });
       });
     }
   }
@@ -2704,6 +2910,26 @@ ${hideScript.join("\n")}
     return renamed;
   }
   /**
+   * Whether the user of a connection is an administrator. Asked for every command that needs it, so
+   * the answer is kept for a short time.
+   *
+   * @param ws websocket connection
+   * @returns true for an administrator
+   */
+  async _isAdmin(ws) {
+    const now = Date.now();
+    if (!ws.__isAdmin || now - ws.__isAdmin.ts > 3e4) {
+      let value = false;
+      try {
+        value = !!(await this._getCurrentUser(ws)).is_admin;
+      } catch (e) {
+        this.log.warn(`Cannot tell whether the user is an administrator: ${(e == null ? void 0 : e.message) || e}`);
+      }
+      ws.__isAdmin = { value, ts: now };
+    }
+    return ws.__isAdmin.value;
+  }
+  /**
    * From websocket connection get the username and create HASS user object.
    *
    * @param ws websocket connection
@@ -2754,14 +2980,17 @@ ${hideScript.join("\n")}
    * Read translations from the filesystem.
    *
    * @param lang language to read the translations in
+   * @param category the kind of translations the frontend asks for, e.g. `system_health`
    * @returns translations as object
    */
-  _getTranslations(lang) {
+  _getTranslations(lang, category) {
+    const own = category === "system_health" ? this._modules.systemHealth.getTranslations(lang) : void 0;
     if (!lang || !["de", "en", "ru"].includes(lang)) {
       lang = "en";
     }
+    const resources = require(`../../lib/translations/${lang}.json`);
     return {
-      resources: require(`../../lib/translations/${lang}.json`)
+      resources: own ? { ...resources, ...own } : resources
     };
   }
   /**
@@ -2852,8 +3081,8 @@ ${hideScript.join("\n")}
       this.log.debug("Telling new client to authorize, because authorization is enabled.");
       ws.send(JSON.stringify({ type: "auth_required", ha_version: VERSION }));
     }
-    ws.on("message", async (message, isBinary) => {
-      var _a, _b;
+    const onMessage = async (message, isBinary) => {
+      var _a, _b, _c;
       if (isBinary) {
         this._modules.conversation.processAudio(ws, message);
         return;
@@ -2883,9 +3112,7 @@ ${hideScript.join("\n")}
           ws.__auth = {};
           return ws.send(JSON.stringify({ type: "auth_ok", ha_version: VERSION }));
         }
-        const flowId = Object.keys(this._auth_flows).find(
-          (flowId2) => this._auth_flows[flowId2].access_token === message.access_token && now - this._auth_flows[flowId2].ts < this._auth_flows[flowId2].auth_ttl
-        );
+        const flowId = (0, import_authSessions.findSessionByAccessToken)(this._auth_flows, message.access_token, now);
         if (!flowId) {
           this.log.warn(`HASS auth_invalid: ${message.access_token}`);
           ws.send(JSON.stringify({ type: "auth_invalid", message: "Invalid access token or password" }));
@@ -2893,6 +3120,7 @@ ${hideScript.join("\n")}
         } else {
           ws.__auth = this._auth_flows[flowId];
           ws.__auth.flowId = flowId;
+          this._authDirty = (0, import_authSessions.touchSession)(ws.__auth, now) || this._authDirty;
           ws.send(JSON.stringify({ type: "auth_ok", ha_version: VERSION }));
         }
         return;
@@ -2903,12 +3131,25 @@ ${hideScript.join("\n")}
           ws.send(JSON.stringify({ type: "auth_invalid", message: "Invalid access token or password" }));
           ws.close();
           return;
-        } else if (now - ws.__auth.ts > ws.__auth.auth_ttl) {
-          this.log.warn("Auth token is expired! Close connection.");
+        } else if (this._auth_flows[ws.__auth.flowId] !== ws.__auth || !(0, import_authSessions.isSessionAlive)(ws.__auth, now)) {
+          this.log.info(`Login of ${ws.__auth.username} is over. Close connection.`);
           ws.send(JSON.stringify({ type: "auth_invalid", result: false, ha_version: VERSION }));
           ws.close();
           return;
         }
+        this._authDirty = (0, import_authSessions.touchSession)(ws.__auth, now) || this._authDirty;
+      }
+      if ((0, import_adminCommands.requiresAdmin)(message.type) && !await this._isAdmin(ws)) {
+        this.log.warn(`${message.type} refused: ${((_a = ws.__auth) == null ? void 0 : _a.username) || "the user"} is no administrator.`);
+        ws.send(
+          JSON.stringify({
+            id: message.id,
+            type: "result",
+            success: false,
+            error: { code: "unauthorized", message: "Unauthorized" }
+          })
+        );
+        return;
       }
       if (message.type === "subscribe_events") {
         this.log.debug(`HASS Subscribe: ${message.event_type}`);
@@ -2977,7 +3218,7 @@ ${hideScript.join("\n")}
       } else if (message.type === "get_panels") {
         this._modules.dashboard.addDashboardsToPanels(import_panels.default);
         this._modules.dashboard.applyPanelOverrides(import_panels.default);
-        this._sendResponse(ws, message.id, import_panels.default);
+        this._sendResponse(ws, message.id, (0, import_adminCommands.panelsForUser)(import_panels.default, await this._isAdmin(ws)));
       } else if (message.type === "auth/sign_path") {
         this.log.debug(`Sign: ${message.path}`);
         try {
@@ -3015,7 +3256,7 @@ ${hideScript.join("\n")}
         );
       } else if (message.type === "frontend/get_translations") {
         this.log.debug(`Get translations: ${message.language}`);
-        this._sendResponse(ws, message.id, this._getTranslations(message.language));
+        this._sendResponse(ws, message.id, this._getTranslations(message.language, message.category));
       } else if (message.type === "frontend/get_icons") {
         this._sendResponse(ws, message.id, { resources: {} });
       } else if (message.type === "lovelace/info") {
@@ -3068,7 +3309,7 @@ ${hideScript.join("\n")}
       } else {
         let result = false;
         for (const mod of Object.values(this._modules)) {
-          result = ((_b = await ((_a = mod.processMessage) == null ? void 0 : _a.call(mod, ws, message))) != null ? _b : false) || result;
+          result = ((_c = await ((_b = mod.processMessage) == null ? void 0 : _b.call(mod, ws, message))) != null ? _c : false) || result;
         }
         if (!result) {
           this.log.info(`Unknown request: ${JSON.stringify(message)}`);
@@ -3082,6 +3323,26 @@ ${hideScript.join("\n")}
           );
         }
       }
+    };
+    ws.on("message", (message, isBinary) => {
+      onMessage(message, isBinary).catch((e) => {
+        let request = {};
+        try {
+          request = isBinary ? {} : JSON.parse(String(message));
+        } catch {
+        }
+        this.log.warn(`Request ${String(request.type)} failed: ${(e == null ? void 0 : e.stack) || e}`);
+        if (request.id !== void 0 && ws.readyState === WebSocket.OPEN) {
+          ws.send(
+            JSON.stringify({
+              id: Number(request.id),
+              type: "result",
+              success: false,
+              error: { code: "unknown_error", message: String((e == null ? void 0 : e.message) || e) }
+            })
+          );
+        }
+      });
     });
     ws.on("close", () => {
       this.log.debug("Connection closed");
@@ -3194,6 +3455,9 @@ ${hideScript.join("\n")}
   async onObjectChange(id, obj) {
     var _a;
     this.log.debug(`onObjectChange: ${id}${obj ? ` (from ${String(obj.from)})` : " (deleted)"}`);
+    if (id.startsWith("system.user.")) {
+      this._onUserChange(id, obj);
+    }
     if (obj) {
       if (obj.type === "state" || obj.type === "channel" || obj.type === "device") {
         if (!this.adapter.config.aliasOnly || id.startsWith("alias.0.") || obj.common && obj.common.custom && obj.common.custom[this.adapter.namespace]) {
@@ -3261,7 +3525,9 @@ ${hideScript.join("\n")}
       }
     }
     if (id === `${this.adapter.namespace}.configuration`) {
-      this._lovelaceConfig = obj.native;
+      if (obj && this._ownConfigWrites.arrived(obj.native)) {
+        this._lovelaceConfig = obj.native;
+      }
       await this._manageSubscribesFromConfig();
       this.log.debug(`configUpdateProcessed for config.`);
       await this.adapter.setStateAsync("info.configUpdateProcessed", true, true);
@@ -3356,6 +3622,7 @@ ${hideScript.join("\n")}
   destroy(cb) {
     var _a;
     this._unsubscribeOwnStates();
+    this._ready = false;
     this.adapter.setState("info.readyForClients", false, true);
     this._saveAuth(() => {
       this.adapter.unsubscribeForeignObjects("*");

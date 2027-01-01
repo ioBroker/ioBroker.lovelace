@@ -213,3 +213,97 @@ describe('modules/logbook who caused a change', function () {
         expect(await mod.processMessage(ws, { type: 'config/auth/list', id: 3 })).to.equal(false);
     });
 });
+
+describe('modules/logbook action history', function () {
+    function makeRecorder(resolveUser?: (ws: unknown) => string | undefined): any {
+        const adapter = { config: {}, log: { debug: () => {}, warn: () => {}, error: () => {} } };
+        return new LogbookModule({ adapter, getUsedEntityIDs: () => [], resolveUser });
+    }
+
+    async function list(mod: any, start = '2000-01-01T00:00:00Z', end = '2100-01-01T00:00:00Z'): Promise<any[]> {
+        const { ws, sent } = makeWs();
+        expect(
+            await mod.processMessage(ws, { id: 5, type: 'logbook/get_action_calls', start_time: start, end_time: end }),
+        ).to.equal(true);
+        expect(sent[0]).to.include({ id: 5, type: 'result', success: true });
+        return sent[0].result;
+    }
+
+    it('lists an action with its targets, when it was called and by whom', async function () {
+        const mod = makeRecorder(() => 'system.user.anna');
+        const before = Date.now() / 1000;
+        const message = {
+            type: 'call_service',
+            domain: 'light',
+            service: 'turn_on',
+            service_data: { brightness: 120 },
+            target: { entity_id: ['light.kitchen'], area_id: 'enum.rooms.kitchen' },
+        };
+        // it is only noted: the server still has to handle the call
+        expect(mod.processServiceCall({}, message)).to.equal(false);
+
+        const [call] = await list(mod);
+        expect(call).to.include({ domain: 'light', service: 'turn_on', context_user_id: 'system.user.anna' });
+        // the frontend reads the targets from the data of the call
+        expect(call.service_data).to.deep.equal({
+            brightness: 120,
+            entity_id: ['light.kitchen'],
+            area_id: 'enum.rooms.kitchen',
+        });
+        expect(call.when).to.be.within(before, Date.now() / 1000);
+        expect(call.context_id).to.be.a('string').and.not.empty;
+    });
+
+    it('keeps what it noted when the server changes the message afterwards', async function () {
+        const mod = makeRecorder();
+        const message: any = { domain: 'switch', service: 'toggle', service_data: { entity_id: 'switch.pump' } };
+        mod.processServiceCall({}, message);
+        delete message.service_data.entity_id;
+        expect((await list(mod))[0].service_data).to.deep.equal({ entity_id: 'switch.pump' });
+    });
+
+    it('does not show the code of an alarm panel or a lock', async function () {
+        const mod = makeRecorder();
+        mod.processServiceCall(
+            {},
+            { domain: 'alarm_control_panel', service: 'alarm_disarm', service_data: { code: '1234' } },
+        );
+        expect((await list(mod))[0].service_data).to.deep.equal({ code: '***' });
+    });
+
+    it('lists the calls of the time that was asked for', async function () {
+        const mod = makeRecorder();
+        mod.processServiceCall({}, { domain: 'light', service: 'turn_on', service_data: {} });
+        expect(await list(mod, '2000-01-01T00:00:00Z', '2000-01-02T00:00:00Z')).to.deep.equal([]);
+        expect(await list(mod, new Date(Date.now() - 60000).toISOString(), new Date().toISOString())).to.have.lengthOf(
+            1,
+        );
+    });
+
+    it('lists a call of a connection without a user, and one without data', async function () {
+        const mod = makeRecorder(() => {
+            throw new Error('Username supplied is not a string');
+        });
+        mod.processServiceCall({}, { domain: 'scene', service: 'turn_on' });
+        const [call] = await list(mod);
+        expect(call.context_user_id).to.equal(null);
+        expect(call.service_data).to.deep.equal({});
+    });
+
+    it('forgets the oldest calls instead of growing without end', async function () {
+        const mod = makeRecorder();
+        for (let i = 0; i < 510; i++) {
+            mod.processServiceCall({}, { domain: 'light', service: 'toggle', service_data: { n: i } });
+        }
+        const calls = await list(mod);
+        expect(calls).to.have.lengthOf(500);
+        expect(calls[0].service_data.n).to.equal(10);
+        expect(calls[499].service_data.n).to.equal(509);
+    });
+
+    it('ignores what is no action call', async function () {
+        const mod = makeRecorder();
+        expect(mod.processServiceCall({}, { service: 'turn_on' })).to.equal(false);
+        expect(await list(mod)).to.deep.equal([]);
+    });
+});

@@ -208,7 +208,6 @@
     "lock — on: Unlocked / off: Locked": "lock — 开: 已解锁 / 关: 已锁定",
     "Lock / unlock (SET)": "上锁/开锁 (SET)",
     "Lock states": "门锁 state",
-    "Login timeout(sec)": "登录超时(sec)",
     "Longitude": "经度",
     "Longitude state": "经度 state",
     "lovelace adapter settings": "lovelace的适配器设置",
@@ -346,7 +345,6 @@
     "shade — shade": "shade — 卷帘",
     "Show attributes": "显属性",
     "Shows widgets of ioBroker adapters (web components) as Lovelace cards. The cards can then read and write states, read objects and send messages to adapter instances – with the rights of the logged-in user, or of the \"Run as\" user without authentication. Only switch it on when you use these cards.": "将 ioBroker 适配器的小部件（Web 组件）显示为 Lovelace 卡片。这些卡片可以读写状态、读取对象并向适配器实例发送消息——使用已登录用户的权限，未启用身份验证时使用“运行身份”用户的权限。仅在使用这些卡片时才开启。",
-    "showUsersOnLoginScreen": "在登录屏幕上显示用户",
     "Shuffle (SHUFFLE)": "随机播放 (SHUFFLE)",
     "Shutter": "快门",
     "shutter — shutter": "shutter — 百叶卷帘",
@@ -455,5 +453,10 @@
     "Every key of the device": "设备的所有按键",
     "No key buttons": "不创建按键按钮",
     "Assistant instance": "助手实例",
-    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Assist 对话框向此 ioBroker.assistant 实例提问：通过文字，如果那里启用了语音，也可通过麦克风。没有实例时，问题会写入状态 conversation。"
+    "The Assist dialog asks this instance of ioBroker.assistant: by text, and by microphone if voice is enabled there. Without an instance, questions are written to the state conversation.": "Assist 对话框向此 ioBroker.assistant 实例提问：通过文字，如果那里启用了语音，也可通过麦克风。没有实例时，问题会写入状态 conversation。",
+    "Lifetime of an access token (sec)": "访问令牌的有效期（秒）",
+    "The browser renews the token by itself. A login ends after 30 days without use, on logout or when the password of the user changes.": "浏览器会自行续期令牌。登录在 30 天未使用、注销或用户密码更改后结束。",
+    "App": "应用",
+    "QR code for the ioBroker Visu app": "ioBroker Visu 应用的二维码",
+    "Scan this code in the tab \"Local\" of the ioBroker Visu app to connect it with this instance. It carries the address and the port of the saved settings. If a cloud instance is running, the code also carries its ioBroker.pro account with the password: do not pass it on.": "在 ioBroker Visu 应用的“本地”选项卡中扫描此二维码，即可将其连接到此实例。二维码包含已保存设置中的地址和端口。如果有 cloud 实例正在运行，二维码还包含其 ioBroker.pro 账户及密码：请勿外传。"
 }

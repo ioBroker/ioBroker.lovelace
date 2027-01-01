@@ -20,6 +20,7 @@ var cards_exports = {};
 __export(cards_exports, {
   cardsVersion: () => cardsVersion,
   detectCardVersion: () => detectCardVersion,
+  extraModuleScript: () => extraModuleScript,
   staticCardUrl: () => staticCardUrl,
   stripCardsVersion: () => stripCardsVersion
 });
@@ -53,6 +54,25 @@ const ADAPTER_VERSION = JSON.parse((0, import_node_fs.readFileSync)(`${__dirname
 function staticCardUrl(file) {
   return `/cards/_static_${file}?v=${ADAPTER_VERSION}`;
 }
+const EXTRA_MODULES_HANDSHAKE_SINCE = 20261028;
+function extraModuleScript(url, frontendVersion) {
+  if (!(frontendVersion >= EXTRA_MODULES_HANDSHAKE_SINCE)) {
+    return `<script type="module">import('${url}');</script>`;
+  }
+  return [
+    "<script>",
+    "window.__haLoadExtraModules = function () {",
+    // caught, or the frontend takes the failed import for a stale build and reloads the page
+    `  import('${url}').catch(function (err) {`,
+    `    console.error('Failed to load extra module ${url}', err);`,
+    "  });",
+    "};",
+    "if (window.__haScopedRegistryReady) {",
+    "  window.__haLoadExtraModules();",
+    "}",
+    "</script>"
+  ].join("\n");
+}
 const CARDS_VERSION_PREFIX = "_v";
 function cardsVersion(files) {
   var _a, _b;
@@ -73,6 +93,7 @@ function stripCardsVersion(file) {
 0 && (module.exports = {
   cardsVersion,
   detectCardVersion,
+  extraModuleScript,
   staticCardUrl,
   stripCardsVersion
 });

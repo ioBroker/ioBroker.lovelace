@@ -12,6 +12,7 @@
  * the living room lights" needs exactly that - the entity_ids, because a card is written with them.
  */
 
+import { collectNamedEntityIds } from './health';
 import { DEFAULT_ASK_SECONDS, DEFAULT_SHOW_SECONDS, MAX_ASK_ANSWERS } from './screenApi';
 
 /** One command, as the `commands` list of a `help` answer describes it. */
@@ -104,10 +105,17 @@ export const AGENT_COMMANDS: AgentCommand[] = [
     { command: 'setDashboardConfig', write: true },
     { command: 'getCardTypes', write: false },
     { command: 'getStateUsages', write: false },
+    { command: 'getHealth', write: false },
     { command: 'getScreens', write: false, standard: 'screen.getScreens' },
     { command: 'show', write: true, standard: 'screen.show' },
     { command: 'hide', write: true, standard: 'screen.hide' },
     { command: 'ask', write: true, standard: 'screen.ask' },
+    { command: 'getLists', write: false, standard: 'list.getLists' },
+    { command: 'getItems', write: false, standard: 'list.getItems' },
+    { command: 'addItem', write: true, standard: 'list.addItem' },
+    { command: 'updateItem', write: true, standard: 'list.updateItem' },
+    { command: 'completeItem', write: true, standard: 'list.completeItem' },
+    { command: 'removeItem', write: true, standard: 'list.removeItem' },
     { command: 'send', write: true },
 ];
 
@@ -149,6 +157,8 @@ Commands (sendTo lovelace.0):
   {cards: [{type, file, version?}]}. The cards of the Home Assistant frontend itself are always there and are
   not listed.
 - getStateUsages {ids?}: where the given ioBroker states are used, for the object browser of the admin.
+- getHealth {}: what is wrong right now, for the system health of the admin: dashboards that show entities
+  which do not exist, a history instance that is gone or disabled.
 - send {message, title?} (reaches the user): a notification in the drawer of the frontend.
 
 Every open browser is a screen (family ${'`screen`'} of the catalog): something can be shown on it for a while and
@@ -172,6 +182,26 @@ a question can be asked on it. A browser is a screen only while it is open.
   question is asked on one browser - with several open ones name it in screen, otherwise the answer is
   AMBIGUOUS with their names.
 
+The to-do lists of the UI are shopping and to-do lists (family ${'`list`'} of the catalog). The shopping list
+(${'`todo.shoppinglist`'}) is always there and is the one meant without ${'`list`'}; ${'`list`'} takes the id or the name
+of a list. A change shows in every open browser at once.
+- getLists {} (list.getLists): {lists: [{id, name, open, default?}]}. open counts the items that are not done.
+- getItems {list?, done?} (list.getItems): {list: {id, name}, items: [{id, text, done, due?, allDay?,
+  description?}], open, done}. due in ms since 1970, allDay for a day without a time. done: true or false answers
+  only those items.
+- addItem {list?, text, due?, description?} (changes the list, list.addItem): {ok: true, list, item}. One item
+  per call. A text that is on the list and not done is not added twice: the answer then carries existed: true.
+  due: ms since 1970 or ISO 8601 text, YYYY-MM-DD for a day.
+- updateItem {list?, id, text?, due?, description?, done?} (changes the list, list.updateItem): changes the item
+  with this id (from getItems). text is the new text. due: null removes the due date, done: false puts a done
+  item back on the list.
+- completeItem {list?, id | text} (changes the list, list.completeItem): ticks the item off; it stays on the
+  list as done. text names the item without case, and a part of it is enough when only one item fits.
+- removeItem {list?, id | text} (deletes, list.removeItem): takes the item off the list for good. {list?, done:
+  true} takes off every item that is done.
+  Errors of these commands: NOT_FOUND (no such list or item, with candidates), AMBIGUOUS (several items fit, with
+  candidates), BAD_REQUEST.
+
 Writing a card:
 - The cards are the ones of the Home Assistant Lovelace UI (type: entities, tile, thermostat, light, gauge,
   history-graph, picture-elements, grid, vertical-stack, ...), written as JSON here, as YAML in the UI.
@@ -185,6 +215,8 @@ How to talk to the user:
   request, and for setDashboardConfig show what the dashboard will look like (views and cards) first. The
   configuration that was stored before is gone - read it with getDashboardConfig and keep it, so a change can be
   taken back.
+- "I bought the milk" is completeItem, not removeItem: removeItem deletes, so only when the user asks to
+  delete or to tidy up the list. Say which list an item went to when there are several.
 - A device that is missing in getEntities is usually not detected by the type-detector or not enabled for this
   instance: that is a question for the settings of the instance, not for a card.`;
 
@@ -488,41 +520,6 @@ export function agentGetDashboardConfig(
     return { dashboard: dashboard.id, name: dashboard.name, config: dashboard.config || { views: [] } };
 }
 
-/** An entity_id in a configuration is `<domain>.<name>`; only a known domain is one. */
-const ENTITY_ID_REG_EX = /\b[a-z_]+\.[a-zA-Z0-9_]+\b/g;
-
-/**
- * The entity_ids a configuration uses that this adapter does not serve. Every string of the configuration is
- * searched; a match counts only when its domain is one the adapter has, so an ioBroker state ID or a path is
- * not mistaken for an entity_id.
- *
- * @param node the configuration or one of its values
- * @param domains the domains this adapter serves
- * @param known the entity_ids this adapter serves
- * @param found collects what is missing
- */
-function collectUnknownEntities(node: unknown, domains: Set<string>, known: Set<string>, found: Set<string>): void {
-    if (typeof node === 'string') {
-        for (const match of node.match(ENTITY_ID_REG_EX) || []) {
-            if (domains.has(match.split('.')[0]) && !known.has(match)) {
-                found.add(match);
-            }
-        }
-        return;
-    }
-    if (Array.isArray(node)) {
-        for (const value of node) {
-            collectUnknownEntities(value, domains, known, found);
-        }
-        return;
-    }
-    if (node && typeof node === 'object') {
-        for (const value of Object.values(node)) {
-            collectUnknownEntities(value, domains, known, found);
-        }
-    }
-}
-
 /**
  * Stores the configuration of a dashboard, after checking that it is one. Answers how many views and cards
  * were stored and which entity_ids of the configuration the adapter does not serve - a card with one of those
@@ -557,15 +554,16 @@ export async function agentSetDashboardConfig(
     }
 
     const known = new Set<string>();
-    const domains = new Set<string>();
     for (const entity of context.entities() as InternalEntity[]) {
         if (entity?.entity_id) {
             known.add(entity.entity_id);
-            domains.add(entity.entity_id.split('.')[0]);
         }
     }
-    const missing = new Set<string>();
-    collectUnknownEntities(config, domains, known, missing);
+    // Only what a field for an entity names, as the system health reads a dashboard: the name of a service
+    // (`light.turn_on`) or of a file (`light.png`) is no entity an agent has to correct.
+    const named = new Set<string>();
+    collectNamedEntityIds(config, named);
+    const missing = [...named].filter(id => !known.has(id));
 
     await context.setDashboardConfig(config, dashboard.id);
     return {
@@ -573,7 +571,7 @@ export async function agentSetDashboardConfig(
         dashboard: dashboard.id,
         views: views.length,
         cards: countCards(views),
-        unknownEntities: [...missing].sort(),
+        unknownEntities: missing.sort(),
     };
 }
 

@@ -322,6 +322,60 @@ async function setupClient() {
 }
 
 /**
+ * Open a connection the way the frontend does.
+ *
+ * @returns {Promise<WebSocket>} the connection, logged in
+ */
+exports.connect = function () {
+    return new Promise((resolve, reject) => {
+        const ws = new WebSocket(`ws://localhost:${lovelacePort}`);
+        ws.on('error', reject);
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', access_token: 'no_token' })));
+        ws.on('message', function onAuth(data) {
+            if (JSON.parse(data.toString('utf8')).type === 'auth_ok') {
+                ws.off('message', onAuth);
+                resolve(ws);
+            }
+        });
+    });
+};
+
+/**
+ * Send a request and collect what comes back for it.
+ *
+ * @param {WebSocket} ws the connection
+ * @param {object} message the request, with its id
+ * @param {(message: object) => boolean} isLast tells the message that completes the answer
+ * @param {(message: object) => void} [onMessage] is told every message as it arrives
+ * @returns {Promise<object[]>} all messages with the id of the request
+ */
+exports.request = function (ws, message, isLast, onMessage) {
+    return new Promise((resolve, reject) => {
+        const received = [];
+        const timer = setTimeout(() => reject(new Error(`No answer to ${message.type}`)), 20000);
+        ws.on('message', function onData(data, isBinary) {
+            if (isBinary) {
+                return;
+            }
+            const parsed = JSON.parse(data.toString('utf8'));
+            for (const m of Array.isArray(parsed) ? parsed : [parsed]) {
+                if (m.id !== message.id) {
+                    continue;
+                }
+                received.push(m);
+                onMessage?.(m);
+                if (isLast(m)) {
+                    clearTimeout(timer);
+                    ws.off('message', onData);
+                    resolve(received);
+                }
+            }
+        });
+        ws.send(JSON.stringify(message));
+    });
+};
+
+/**
  * initiate websocket connection to lovelace, subscribe to state changes, then change state in iobroker and validate reaction from lovelace
  *
  * @param harness {object} - instance of ioBroker harness

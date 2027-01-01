@@ -113,6 +113,12 @@ exports.runTests = function (suite) {
                 show: 'screen.show',
                 hide: 'screen.hide',
                 ask: 'screen.ask',
+                getLists: 'list.getLists',
+                getItems: 'list.getItems',
+                addItem: 'list.addItem',
+                updateItem: 'list.updateItem',
+                completeItem: 'list.completeItem',
+                removeItem: 'list.removeItem',
             });
         });
 
@@ -182,6 +188,33 @@ exports.runTests = function (suite) {
 
             // put the dashboard of the harness back, so a later test still finds its cards
             await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config: before.config });
+        });
+
+        it('keeps the configuration that was written last, also right after two writes in a row', async () => {
+            // The main dashboard is stored as an object, and the change of the object comes back to the adapter
+            // a moment later. The change of the first write must not bring its configuration back after the
+            // second one was written.
+            const before = await tools.sendToAsync(harness, 'lovelace.0', 'getDashboardConfig', {});
+            const titleNow = async () =>
+                (await tools.sendToAsync(harness, 'lovelace.0', 'getDashboardConfig', {})).config.views[0].title;
+            try {
+                for (let round = 0; round < 4; round++) {
+                    const first = { views: [{ title: `First ${round}`, cards: [] }] };
+                    const second = { views: [{ title: `Second ${round}`, cards: [] }] };
+                    await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config: first });
+                    await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config: second });
+                    // at once, and while the changes of the two writes arrive
+                    for (let i = 0; i < 12; i++) {
+                        expect(await titleNow(), `round ${round}, read ${i}`).to.equal(`Second ${round}`);
+                        await new Promise(resolve => setTimeout(resolve, 25));
+                    }
+                }
+                // and it is what is stored
+                const stored = await harness.objects.getObjectAsync('lovelace.0.configuration');
+                expect(stored.native.views[0].title).to.equal('Second 3');
+            } finally {
+                await tools.sendToAsync(harness, 'lovelace.0', 'setDashboardConfig', { config: before.config });
+            }
         });
     });
 };

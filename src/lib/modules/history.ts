@@ -391,10 +391,17 @@ class HistoryModule {
      * @param res.json - function to send JSON response
      */
     async processRequest(
-        req: { query: Record<string, string>; params: Record<string, string>; _user?: string },
-        res: { json(data: unknown): void },
+        req: { query: Record<string, string | string[] | undefined>; params: Record<string, string>; _user?: string },
+        res: { json(data: unknown): void; status(code: number): { json(data: unknown): void } },
     ): Promise<void> {
-        const entityIDs = req.query.filter_entity_id.split(',').map(id => id.trim());
+        // The parameter can be missing or given several times. Home Assistant refuses a request without
+        // it the same way; here it used to end the adapter with an unhandled error.
+        const filter = [req.query.filter_entity_id].flat().filter(Boolean).join(',');
+        if (!filter) {
+            res.status(400).json({ message: 'filter_entity_id is missing' });
+            return;
+        }
+        const entityIDs = filter.split(',').map(id => id.trim());
         const entities: (EntityLike | string)[] = [];
         for (const id of entityIDs) {
             const entity = this.entityData.entityId2Entity[id];
@@ -405,7 +412,7 @@ class HistoryModule {
             this.adapter,
             entities,
             new Date(req.params.start).getTime(),
-            new Date(req.query.end_time).getTime(),
+            new Date(String(req.query.end_time)).getTime(),
             !!req.query.noAttributes,
             this.personModule.getUserIDFromName(req._user),
         );

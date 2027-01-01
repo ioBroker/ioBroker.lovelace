@@ -7,6 +7,9 @@
 * [Fernseher](#fernseher)
 * [Wo ein Datenpunkt verwendet wird](#wo-ein-datenpunkt-verwendet-wird)
 * [Für KI-Agenten und Skripte](#für-ki-agenten-und-skripte)
+* [Anmeldung und Benutzer](#anmeldung-und-benutzer)
+* [ioBroker-Visu-App](#iobroker-visu-app)
+* [Systemzustand im Admin](#systemzustand-im-admin)
 * [Fehlersuche](#fehlersuche)
 
 ## Benachrichtigungen
@@ -155,6 +158,60 @@ dasselbe, was die Status `instances.<browser>.toast` / `.popup` / `.path` machen
 Das sind die Kommandos `screen.getScreens`, `screen.show`, `screen.hide` und `screen.ask` aus dem gemeinsamen
 Katalog der sendTo-Kommandos. ioBroker.assistant kann damit "zeig die Haustürkamera auf dem Küchen-Tablet" mit
 diesem Adapter, ohne ihn zu kennen. Ein Browser ist nur ein Bildschirm, solange er offen ist.
+
+### Einkaufs- und To-do-Listen
+Die To-do-Listen der Oberfläche lassen sich mit Kommandos lesen und füllen. Damit klappt "setz Milch auf die
+Einkaufsliste" auch per Sprache:
+
+| Kommando | Was es tut |
+| --- | --- |
+| `getLists {}` | die Listen: `{lists: [{id, name, open, default?}]}`. Die Einkaufsliste (`todo.shoppinglist`) gibt es immer |
+| `getItems {list?, done?}` | die Einträge einer Liste: `{items: [{id, text, done, due?, description?}], open, done}` |
+| `addItem {list?, text, due?, description?}` | setzt einen Eintrag auf eine Liste. Ein Text, der schon offen auf der Liste steht, kommt nicht doppelt drauf |
+| `updateItem {list?, id, text?, due?, description?, done?}` | ändert den Eintrag mit dieser `id` |
+| `completeItem {list?, id \| text}` | hakt einen Eintrag ab; er bleibt als erledigt auf der Liste |
+| `removeItem {list?, id \| text}` | nimmt einen Eintrag von der Liste; `{done: true}` alle erledigten |
+
+Ohne `list` ist die Einkaufsliste gemeint; `list` nimmt die entity_id oder den Namen einer Liste (die Einkaufsliste
+hört auch auf "Einkaufsliste" und ihren Namen in den anderen Sprachen von ioBroker). Eine Änderung erscheint sofort
+in jedem offenen Browser und steht im State der Liste (`lovelace.0.control.shopping_list` für die Einkaufsliste),
+bevor das Kommando antwortet. Weitere Listen sind States mit dem Entity-Typ `todo` in den Custom-Einstellungen des
+Objekts.
+
+```js
+sendTo('lovelace.0', 'addItem', {text: 'Milch'}, answer => console.log(answer.item.id));
+sendTo('lovelace.0', 'completeItem', {text: 'milch'});
+```
+
+Das sind die Kommandos `list.getLists`, `list.getItems`, `list.addItem`, `list.updateItem`, `list.completeItem` und
+`list.removeItem` aus dem gemeinsamen Katalog der sendTo-Kommandos.
+
+## Anmeldung und Benutzer
+Mit der Einstellung „Authentifizierung“ fragt das Dashboard nach einer Anmeldung. Benutzer und Passwörter sind die Benutzer von ioBroker (Admin → Benutzer); der Adapter hat keine eigenen.
+
+* Eine Anmeldung hält, solange sie genutzt wird: Sie endet nach 30 Tagen ohne Nutzung, beim Abmelden, oder wenn das Passwort des Benutzers geändert oder der Benutzer deaktiviert wird. Ohne „Angemeldet bleiben“ vergisst der Browser sie, wenn der Tab geschlossen wird.
+* Die Einstellungen (und alles, was die Konfiguration ändert: Dashboards bearbeiten, Entities, Bereiche, Energie-Einstellungen) sind Administratoren vorbehalten. Administrator ist der Benutzer `admin` und jeder Benutzer, dem das Objekt `lovelace.<n>.configuration` gehört oder der Mitglied seiner Gruppe ist (standardmäßig die Gruppe „Administrator“). Alle anderen können die Dashboards ansehen und Geräte schalten.
+
+### Passwort vergessen
+Das Passwort ist das des ioBroker-Benutzers:
+
+* Wer sich noch im Admin anmelden kann, setzt dort ein neues: Benutzer → Benutzer bearbeiten → neues Passwort.
+* Kann sich niemand mehr im Admin anmelden, auf dem Server (Konsole oder SSH) setzen: `iobroker user passwd <Benutzer>`, z. B. `iobroker user passwd admin`. Der Befehl fragt nach dem neuen Passwort.
+
+Ein neues Passwort beendet alle Anmeldungen dieses Benutzers in Lovelace.
+
+## ioBroker-Visu-App
+Die ioBroker-Visu-App (iOS und Android) kann Lovelace anzeigen. In den Instanzeinstellungen zeigt der Tab „App“ einen QR-Code für den Tab „Lokal“ der App; er enthält Adresse und Port dieser Instanz. In der App als Anwendung „Lovelace“ wählen; das kann der Code nicht.
+
+Läuft eine Cloud-Instanz mit Login und Passwort von ioBroker.pro, enthält der Code auch dieses Konto samt Passwort, für den Zugriff von außen – also nicht weitergeben. Eine Cloud-Instanz, die mit ihrem APP-KEY oder mit iobroker.net arbeitet, hat kein Konto für die App und wird nicht gefragt, und mit „Authentifizierung“ und https zusammen gibt cloud das Konto nicht heraus. Über dem Code steht im Tab, welche Adressen und welches Konto darin stehen, oder warum kein Konto dabei ist.
+
+## Systemzustand im Admin
+Der Adapter meldet an die Seite „Systemzustand“ des Admin, was nur er weiß:
+
+* ein Dashboard zeigt Entitäten, die es nicht gibt (die Karte meldet „Entität nicht gefunden“), mit den Entitäten und der Ansicht, in der sie stehen; „Öffnen“ zeigt die erste dieser Ansichten
+* die für den Verlauf gewählte Instanz gibt es nicht oder sie ist deaktiviert
+
+Eine Meldung verschwindet, sobald der Fehler behoben ist. Eine Entität ohne Wert ist keine Meldung: sie wird als „unbekannt“ angezeigt.
 
 ## Fehlersuche
 Wenn der YAML-Code kaputt ist und eine leere Seite erscheint, aber das obere Menü noch da ist, kann man im Menü den Bearbeitungsmodus aktivieren (falls noch nicht aktiv) und dann über das Menü den „RAW Yaml Editor“ öffnen, in dem der vollständige YAML-Code steht und bereinigt werden kann.

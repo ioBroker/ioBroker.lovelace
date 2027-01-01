@@ -7,6 +7,9 @@
 * [Televisions](#televisions)
 * [Where a datapoint is used](#where-a-datapoint-is-used)
 * [For AI agents and scripts](#for-ai-agents-and-scripts)
+* [Login and users](#login-and-users)
+* [ioBroker Visu app](#iobroker-visu-app)
+* [System health of admin](#system-health-of-admin)
 * [Trouble shooting](#trouble-shooting)
 
 ## Notifications
@@ -149,6 +152,58 @@ the `instances.<browser>.toast` / `.popup` / `.path` states do, but as a command
 These are the commands `screen.getScreens`, `screen.show`, `screen.hide` and `screen.ask` of the shared catalog of
 sendTo commands, so ioBroker.assistant can do "show the front door camera on the kitchen tablet" with this adapter
 without knowing it. A browser is a screen only while it is open.
+
+### Shopping and to-do lists
+The to-do lists of the UI can be read and filled with commands, so "put milk on the shopping list" works by voice:
+
+| Command | What it does |
+| --- | --- |
+| `getLists {}` | the lists: `{lists: [{id, name, open, default?}]}`. The shopping list (`todo.shoppinglist`) is always there |
+| `getItems {list?, done?}` | the items of a list: `{items: [{id, text, done, due?, description?}], open, done}` |
+| `addItem {list?, text, due?, description?}` | puts an item on a list. A text that is on the list and not done is not added twice |
+| `updateItem {list?, id, text?, due?, description?, done?}` | changes the item with this `id` |
+| `completeItem {list?, id \| text}` | ticks an item off; it stays on the list as done |
+| `removeItem {list?, id \| text}` | takes an item off the list; `{done: true}` every item that is done |
+
+Without `list` the shopping list is meant; `list` takes the entity_id or the name of a list (the shopping list also
+answers to "Einkaufsliste" and its name in the other languages of ioBroker). A change shows in every open browser at
+once and is stored in the state of the list (`lovelace.0.control.shopping_list` for the shopping list) before the
+command answers. More lists are states with the entity type `todo` in the custom settings of the object.
+
+```js
+sendTo('lovelace.0', 'addItem', {text: 'Milk'}, answer => console.log(answer.item.id));
+sendTo('lovelace.0', 'completeItem', {text: 'milk'});
+```
+
+These are the commands `list.getLists`, `list.getItems`, `list.addItem`, `list.updateItem`, `list.completeItem` and
+`list.removeItem` of the shared catalog of sendTo commands.
+
+## Login and users
+With the setting "Authentication" the dashboard asks for a login. The users and their passwords are the users of ioBroker (admin → Users); the adapter has none of its own.
+
+* A login lasts as long as it is used: it ends after 30 days without use, on logout, or when the password of the user changes or the user is disabled. Without "Keep me logged in" the browser forgets it when the tab is closed.
+* The settings (and everything that changes the configuration: editing dashboards, entities, areas, the energy settings) are for administrators. An administrator is the user `admin` and every user that owns the object `lovelace.<n>.configuration` or is a member of its group (by default the group "Administrator"). Everybody else can look at the dashboards and switch devices.
+
+### Forgot your password
+The password is the one of the ioBroker user:
+
+* Somebody who can still log in to admin sets a new one there: Users → edit the user → new password.
+* If nobody can log in to admin any more, set it on the server (console or SSH): `iobroker user passwd <user>`, e.g. `iobroker user passwd admin`. It asks for the new password.
+
+A new password ends all logins of that user in Lovelace.
+
+## ioBroker Visu app
+The ioBroker Visu app (iOS and Android) can show Lovelace. In the instance settings, the tab "App" shows a QR code for the tab "Local" of the app; it carries the address and the port of this instance. In the app, choose "Lovelace" as application; the code cannot do that.
+
+If a cloud instance is running with login and password of ioBroker.pro, the code also carries that account with the password, for the access from outside - so do not pass it on. A cloud instance that works with its APP-KEY or with iobroker.net has no account for the app and is not asked, and with "Authentication" and https together cloud does not hand the account out. Above the code, the tab says which addresses and which account are in it, or why there is no account.
+
+## System health of admin
+The adapter reports to the page "System health" of admin what only it knows:
+
+* a dashboard that shows entities which do not exist (the card says "Entity not found"), with the entities and the view they are in; "Open" shows the first of these views
+* the instance selected for the history does not exist or is disabled
+
+A finding is gone once it is repaired. An entity without a value is no finding: it is shown as "unknown".
 
 ## Trouble shooting
 If you messed up the YAML code and see a blank page but still have the top menu, enable edit mode (if not already enabled) from the menu and then open the menu again to access the "RAW Yaml Editor", where you see the complete YAML code and can clean it up.

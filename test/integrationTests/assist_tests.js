@@ -1,66 +1,11 @@
 /* global it before after */
 const http = require('node:http');
-const WebSocket = require('ws');
 const tools = require('./testTools');
 const expect = require('chai').expect;
 
 const ASSISTANT = 'system.adapter.assistant.0';
 // what the assistant "speaks": the module passes it on as it is
 const SPOKEN = Buffer.from('RIFF\x24\x00\x00\x00WAVEfmt the answer, spoken', 'latin1');
-
-/**
- * Open a connection the way the frontend does.
- *
- * @returns {Promise<WebSocket>} the connection, logged in
- */
-function connect() {
-    return new Promise((resolve, reject) => {
-        const ws = new WebSocket(`ws://localhost:${tools.lovelacePort}`);
-        ws.on('error', reject);
-        ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', access_token: 'no_token' })));
-        ws.on('message', function onAuth(data) {
-            if (JSON.parse(data.toString('utf8')).type === 'auth_ok') {
-                ws.off('message', onAuth);
-                resolve(ws);
-            }
-        });
-    });
-}
-
-/**
- * Send a request and collect what comes back for it.
- *
- * @param {WebSocket} ws the connection
- * @param {object} message the request, with its id
- * @param {(message: object) => boolean} isLast tells the message that completes the answer
- * @param {(message: object) => void} [onMessage] is told every message as it arrives
- * @returns {Promise<object[]>} all messages with the id of the request
- */
-function request(ws, message, isLast, onMessage) {
-    return new Promise((resolve, reject) => {
-        const received = [];
-        const timer = setTimeout(() => reject(new Error(`No answer to ${message.type}`)), 20000);
-        ws.on('message', function onData(data, isBinary) {
-            if (isBinary) {
-                return;
-            }
-            const parsed = JSON.parse(data.toString('utf8'));
-            for (const m of Array.isArray(parsed) ? parsed : [parsed]) {
-                if (m.id !== message.id) {
-                    continue;
-                }
-                received.push(m);
-                onMessage?.(m);
-                if (isLast(m)) {
-                    clearTimeout(timer);
-                    ws.off('message', onData);
-                    resolve(received);
-                }
-            }
-        });
-        ws.send(JSON.stringify(message));
-    });
-}
 
 /**
  * Fetch a spoken answer the way an audio element does.
@@ -149,7 +94,7 @@ exports.runTests = function (suite) {
             await harness.objects.setObjectAsync('system.adapter.lovelace.0', instance);
 
             await tools.startAndGetEntities(harness, {}, [], []);
-            ws = await connect();
+            ws = await tools.connect();
         });
 
         after(() => {
@@ -158,7 +103,7 @@ exports.runTests = function (suite) {
         });
 
         it('offers the microphone and the voice of the assistant', async () => {
-            const [answer] = await request(
+            const [answer] = await tools.request(
                 ws,
                 { id: 1, type: 'assist_pipeline/pipeline/list' },
                 m => m.type === 'result',
@@ -169,7 +114,7 @@ exports.runTests = function (suite) {
 
         it('answers a question that was typed', async () => {
             asked.length = 0;
-            const messages = await request(
+            const messages = await tools.request(
                 ws,
                 {
                     id: 2,
@@ -195,7 +140,7 @@ exports.runTests = function (suite) {
             asked.length = 0;
             let speech;
             let handler;
-            const messages = await request(
+            const messages = await tools.request(
                 ws,
                 {
                     id: 3,
