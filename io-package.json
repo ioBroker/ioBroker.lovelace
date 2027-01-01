@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "lovelace",
-    "version": "7.7.0",
+    "version": "8.0.0",
     "news": {
       "8.0.0": {
         "en": "Frontend 20261125.7 (Home Assistant 2026.12) with Browser Mod 3.6.1. Breaking: browsers older than Chrome/WebView 67, iOS/Safari 15.4 or Firefox 98 are no longer supported, old custom cards may need an update, and themes can look different (see \"Version 8.0.0\" in the theme migration guide of the documentation)\nA login lasts as long as it is used (30 days without use); logout, a new password or a disabled user end it. Only administrators can change dashboards and settings\nInstance settings: tab \"App\" with the QR code for the ioBroker Visu app\nReports to the system health of admin: dashboards that show entities which do not exist, a history instance that is missing or disabled\nTo-do lists: items can have a due date and a description, and an assistant or a script can read and fill the lists, e.g. the shopping list\nEnergy settings: gas devices. Tools: \"Action history\", and \"Statistics\" names the entities that are not logged\nioBroker logo on the launch screen, and \"Forgot password?\" says how the password is set in ioBroker\nFixed: some requests of the frontend ended the adapter",
@@ -93,19 +93,6 @@
         "pl": "Edytowanie motywów nie powoduje już utraty wybranego motywu.\nKarty niestandardowe są znowu buforowane, więc aplikacja ioBroker je pokazuje.",
         "uk": "Редагування тем більше не втрачає вибрану тему.\nКористувацькі картки знову кешуються, тому застосунок ioBroker їх показує.",
         "zh-cn": "编辑主题不再丢失已选择的主题。\n自定义卡片重新被缓存，因此 ioBroker 应用可以显示它们。"
-      },
-      "7.2.4": {
-        "en": "Custom cards made up of several files (like refreshable-picture-card) work again.",
-        "de": "Custom Cards aus mehreren Dateien (wie refreshable-picture-card) funktionieren wieder.",
-        "ru": "Пользовательские карточки из нескольких файлов (например, refreshable-picture-card) снова работают.",
-        "pt": "Os cartões personalizados compostos por vários ficheiros (como refreshable-picture-card) voltam a funcionar.",
-        "nl": "Custom cards die uit meerdere bestanden bestaan (zoals refreshable-picture-card) werken weer.",
-        "fr": "Les cartes personnalisées composées de plusieurs fichiers (comme refreshable-picture-card) fonctionnent à nouveau.",
-        "it": "Le card personalizzate composte da più file (come refreshable-picture-card) funzionano di nuovo.",
-        "es": "Las tarjetas personalizadas formadas por varios archivos (como refreshable-picture-card) vuelven a funcionar.",
-        "pl": "Karty własne składające się z kilku plików (jak refreshable-picture-card) znów działają.",
-        "uk": "Користувацькі картки з кількох файлів (наприклад, refreshable-picture-card) знову працюють.",
-        "zh-cn": "由多个文件组成的自定义卡片（如 refreshable-picture-card）重新可用。"
       }
     },
     "titleLang": {

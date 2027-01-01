@@ -87,7 +87,7 @@ After that checkout modified version in `./build` folder. Then.
 	PLACEHOLDER for the next version:
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.0.0 (2027-01-01)
 * (Garfonso/Claude) Frontend 20261125.7. Browsers older than Chrome/WebView 67, iOS/Safari 15.4 or Firefox 98 are no longer supported; custom cards that use `ha-formfield`, `ha-list*`, `ha-md-list`, `mwc-list*` or `mwc-formfield` need an update; themes: see [theme migration](docs/en/theme_migration.md#version-800-frontend-20261125)
 * (Garfonso/Claude) Gas devices in the energy settings, and the tools tab "Action history" lists the actions called since the adapter started
 * (Garfonso/Claude) Texts and tab title say "ioBroker" instead of "Home Assistant" on https and localhost, too
@@ -150,13 +150,6 @@ After that checkout modified version in `./build` folder. Then.
 
 ### 7.4.1 (2026-10-22)
 * (Garfonso/Claude) Conditional cards and the `visibility` of cards, badges, sections and views work again: the new frontend asks the server to evaluate the conditions (`subscribe_condition`), which the adapter answered with "Unknown request" before, so everything conditional stayed hidden.
-
-### 7.4.0 (2026-10-21)
-* (Garfonso/Claude) A manually mapped `binary_sensor` has a checkbox next to the device class to invert its state, for an ioBroker state that is true when the device is not in the shown state.
-* (Garfonso/Claude) A manually mapped `binary_sensor` on a state whose role ends in `.unreach` is inverted, not only on the old role `indicator.unreach`.
-* (Garfonso/Claude) The extra entities of a detected device (connectivity, battery, error, maintenance, working, power, energy) are named after the device, so they are no longer all called "UNREACH" or similar.
-* (Garfonso/Claude) The labels of those extra entities are translated, and a name you wrote on the ioBroker object yourself is kept.
-* (Garfonso/Claude) An `input_datetime` on a state without a date (null) is unknown instead of a dummy date, and no longer warns about it. (#768)
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
