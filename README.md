@@ -88,7 +88,7 @@ After that checkout modified version in `./build` folder. Then.
 	### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-* (Garfonso/Claude) Frontend 20261125.7. Browsers older than Chrome/WebView 67, iOS/Safari 15.4 or Firefox 98 are no longer supported; custom cards that use `ha-formfield`, `ha-list*`, `ha-md-list`, `mwc-list*` or `mwc-formfield` need an update; themes: see [theme migration](docs/en/theme_migration.md#step-2-frontend-update-20261125)
+* (Garfonso/Claude) Frontend 20261125.7. Browsers older than Chrome/WebView 67, iOS/Safari 15.4 or Firefox 98 are no longer supported; custom cards that use `ha-formfield`, `ha-list*`, `ha-md-list`, `mwc-list*` or `mwc-formfield` need an update; themes: see [theme migration](docs/en/theme_migration.md#version-800-frontend-20261125)
 * (Garfonso/Claude) Gas devices in the energy settings, and the tools tab "Action history" lists the actions called since the adapter started
 * (Garfonso/Claude) Texts and tab title say "ioBroker" instead of "Home Assistant" on https and localhost, too
 * (Garfonso/Claude) The two Browser Mod panels open one after the other without a reload

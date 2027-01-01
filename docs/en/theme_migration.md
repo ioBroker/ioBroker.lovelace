@@ -1,22 +1,28 @@
 # Migrating themes (2026 frontend update)
 
-The frontend update brought a rewritten Home Assistant theme engine.
-**Existing themes keep working** – the old variables are still supported. But a
-few changes can cause visible problems. The most common one: **white input-field
-backgrounds**.
+Home Assistant rewrote its theme engine in 2026. **Existing themes keep
+working** – the old variables are still supported. But some adapter versions
+bring changes you can see. This guide lists them by adapter version:
+
+| You update … | Read |
+|--------------|------|
+| from 5.x or older | [Version 6.0.0](#version-600-frontend-20260527) and [Version 8.0.0](#version-800-frontend-20261125) |
+| from 6.x or 7.x | [Version 8.0.0](#version-800-frontend-20261125) |
 
 ## Contents
 
-* [The problem: white input fields](#the-problem-white-input-fields)
-* [Quick fix](#quick-fix)
-* [Recommended theme template (light + dark)](#recommended-theme-template-light--dark)
-* [Step 2: frontend update 20261125](#step-2-frontend-update-20261125)
-* [What changed?](#what-changed)
+* [Version 6.0.0 (frontend 20260527)](#version-600-frontend-20260527): new theme engine, white input fields
+* [Version 8.0.0 (frontend 20261125)](#version-800-frontend-20261125): `primary-color` reaches the controls, square pictures, blue covers
 * [FAQ](#faq)
 
 ---
 
-## The problem: white input fields
+## Version 6.0.0 (frontend 20260527)
+
+The rewritten theme engine arrived with this version. The most common visible
+problem: **white input-field backgrounds**.
+
+### The problem: white input fields
 
 Several input elements (text fields, selects, sliders, switches, checkboxes, time
 inputs …) now use new components. They **no longer** take their background from
@@ -42,7 +48,7 @@ at the light default → **white fields**, even in an otherwise dark theme.
 
 ---
 
-## Quick fix
+### Quick fix
 
 Set the new `--ha-color-form-background` variable (plus the hover and disabled
 variants):
@@ -57,7 +63,7 @@ my_theme:
 You can also use fixed colors instead of `var(...)`, e.g.
 `ha-color-form-background: '#34294f'`.
 
-### Related: white accordions / expansion panels
+#### Related: white accordions / expansion panels
 
 The same kind of new token affects expanded **accordions / expansion panels**
 (e.g. in the Browser Mod settings panel). Their header background uses
@@ -79,7 +85,7 @@ override the new `--ha-color-*` tokens unless dark mode is active (see below).
 
 ---
 
-## Recommended theme template (light + dark)
+### Recommended theme template (light + dark)
 
 So that light and dark both look right, use the `modes` block. Home Assistant
 then picks the matching set automatically:
@@ -113,14 +119,60 @@ fine); in dark mode (or for dark themes without `modes`) it is required.
 
 ---
 
-## Step 2: frontend update 20261125
+### What changed?
 
-This step applies once your adapter ships Home Assistant frontend **20261125 or
-newer** (see "Used version" in the adapter README). **Nothing breaks and no theme
-variable was removed.** Three defaults change visibly; each one can be adjusted
-with a single line in your theme.
+#### 1. New layered color-token system
 
-### 1. `primary-color` now reaches switches, buttons and checkboxes
+There are now three layers of color variables:
+
+| Layer | Examples | Purpose |
+|-------|----------|---------|
+| **Core** | `--ha-color-primary-50`, `--ha-color-neutral-90` … | Raw palette. Not meant to be used directly. |
+| **Semantic** | `--ha-color-text-primary`, `--ha-color-fill-neutral-normal-resting`, `--ha-color-surface-*` | Purpose-based colors, derived from core. |
+| **Legacy (compat)** | `--card-background-color`, `--primary-text-color`, `--primary-color` … | Still present and still work. |
+
+Themes that set the old variables keep working. But new components partly read
+the semantic or `--wa-*` variables – which a legacy-only theme does not override.
+
+#### 2. `primary-color` and the new palette
+
+The new components take their color from the `--ha-color-primary-*` palette. In
+this version the frontend generates that palette only for the default theme (the
+color pickers in the user profile). The `primary-color` of a custom theme does
+not reach it, so switches, buttons and checkboxes stay in the default blue –
+that changed with [version 8.0.0](#version-800-frontend-20261125).
+**Backgrounds/surfaces are never derived** – set them yourself.
+
+#### 3. Dark mode
+
+Dark mode applies the dark values of the new color layers **only when dark mode
+is actually active**. A "dark-looking" theme applied in light mode (without
+`modes`) starts from the **light** default colors → white fields. So use the
+`modes` block.
+
+#### 4. Removed internal files
+
+Internally, old style files were removed and replaced by a new theme system.
+Themes that only use documented HA variables are unaffected. Themes that copied
+internal variable names may break.
+
+---
+
+## Version 8.0.0 (frontend 20261125)
+
+**Nothing breaks and no theme variable was removed.**
+
+### What changed?
+
+Three defaults change visibly; each one can be adjusted with a single line in
+your theme:
+
+1. The `primary-color` of a custom theme now also colors switches, buttons and
+   checkboxes (before: default blue).
+2. Pictures and avatars are rounded squares instead of circles.
+3. Open covers are blue instead of purple.
+
+#### 1. `primary-color` now reaches switches, buttons and checkboxes
 
 Until now the `primary-color` of a custom theme did not reach the new
 components: switches, buttons, checkboxes, radio buttons, tabs and progress bars
@@ -165,7 +217,7 @@ What to do:
 The color pickers in the user profile (primary and accent color) now also work
 with custom themes, for each color the theme does not set itself.
 
-### 2. Pictures and avatars are rounded squares
+#### 2. Pictures and avatars are rounded squares
 
 Pictures of persons, users and entities (`entity_picture`), e.g. in tile cards,
 badges and on the map, are now rounded squares instead of circles. To get the
@@ -176,7 +228,7 @@ my_theme:
   ha-picture-border-radius: "50%"
 ```
 
-### 3. Open covers are blue instead of purple
+#### 3. Open covers are blue instead of purple
 
 The default of `state-cover-active-color` changed from purple to blue. To get the
 purple back:
@@ -185,43 +237,6 @@ purple back:
 my_theme:
   state-cover-active-color: "var(--purple-color)"
 ```
-
----
-
-## What changed?
-
-### 1. New layered color-token system
-
-There are now three layers of color variables:
-
-| Layer | Examples | Purpose |
-|-------|----------|---------|
-| **Core** | `--ha-color-primary-50`, `--ha-color-neutral-90` … | Raw palette. Not meant to be used directly. |
-| **Semantic** | `--ha-color-text-primary`, `--ha-color-fill-neutral-normal-resting`, `--ha-color-surface-*` | Purpose-based colors, derived from core. |
-| **Legacy (compat)** | `--card-background-color`, `--primary-text-color`, `--primary-color` … | Still present and still work. |
-
-Themes that set the old variables keep working. But new components partly read
-the semantic or `--wa-*` variables – which a legacy-only theme does not override.
-
-### 2. `primary-color` now auto-generates a palette
-
-When a theme sets `primary-color`, the frontend now generates the full
-`--ha-color-primary-*` palette from it. So a single `primary-color` cascades into
-the new variables. **Backgrounds/surfaces are NOT auto-derived** – set them
-yourself.
-
-### 3. Dark mode
-
-Dark mode applies the dark values of the new color layers **only when dark mode
-is actually active**. A "dark-looking" theme applied in light mode (without
-`modes`) starts from the **light** default colors → white fields. So use the
-`modes` block.
-
-### 4. Removed internal files
-
-Internally, old style files were removed and replaced by a new theme system.
-Themes that only use documented HA variables are unaffected. Themes that copied
-internal variable names may break.
 
 ---
 
